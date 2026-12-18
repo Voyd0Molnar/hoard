@@ -25,9 +25,9 @@
     </p>
   </description>
   <launchable type="desktop-id">io.github.re_v0.Hoard.desktop</launchable>
-  <url type="homepage">https://github.com/Re-V0/hoard</url>
-  <url type="vcs-browser">https://github.com/Re-V0/hoard</url>
-  <url type="donation">https://buymeacoffee.com/re_v0</url>
+  <url type="homepage">https://github.com/Voyd0Molnar/hoard</url>
+  <url type="vcs-browser">https://github.com/Voyd0Molnar/hoard</url>
+  <url type="donation">https://buymeacoffee.com/voyd0molnar</url>
   <content_rating type="oars-1.1"/>
   <supports>
     <control>pointing</control>

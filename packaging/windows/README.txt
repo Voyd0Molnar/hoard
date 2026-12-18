@@ -53,4 +53,4 @@ folder cannot carry by itself: the Visual C++ runtime and Python 3.
    covers and where the source code of Qt is.
 
 
-Source code and issues: https://github.com/Re-V0/hoard
+Source code and issues: https://github.com/Voyd0Molnar/hoard

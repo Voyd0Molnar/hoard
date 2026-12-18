@@ -4,7 +4,7 @@
 
 Heuristic Offline Affinity & Recommendation Deck.
 
-Essentially a local Pinterest-like imageboard with its own recommendation system. Made as a companion to [B.LAIR_QT](https://github.com/Re-V0/Booruqt/), although it can work independently as well.
+Essentially a local Pinterest-like imageboard with its own recommendation system. Made as a companion to [B.LAIR_QT](https://github.com/Voyd0Molnar/Booruqt/), although it can work independently as well.
 
 It learns from images you already have, fetches new ones from boorus and adjusts recommendations based on your feedback. All ML runs locally on your machine.
 
@@ -55,7 +55,7 @@ Requires PyTorch and a one-time 338 MB model download. CPU inference is supporte
 
 ## Packages
 
-Arch, Debian 13, Ubuntu 24.04 and 26.04, Fedora 43 and 44, Windows: [Releases](https://github.com/Re-V0/hoard/releases).
+Arch, Debian 13, Ubuntu 24.04 and 26.04, Fedora 43 and 44, Windows: [Releases](https://github.com/Voyd0Molnar/hoard/releases).
 
 Windows: a portable zip. It needs Python 3 from python.org with
 `py -3 -m pip install numpy pillow`; README.txt inside says the rest.
@@ -65,7 +65,7 @@ address. Once per computer, trust the key they are signed with
 (fingerprint `8E5BE1576DAA07CFFBE4FE66BCFC9EF7CA9E68B7`):
 
 ```bash
-curl -LO https://raw.githubusercontent.com/Re-V0/hoard/main/packaging/re-v0-packages.asc
+curl -LO https://raw.githubusercontent.com/Voyd0Molnar/hoard/main/packaging/re-v0-packages.asc
 sudo pacman-key --add re-v0-packages.asc
 sudo pacman-key --lsign-key 8E5BE1576DAA07CFFBE4FE66BCFC9EF7CA9E68B7
 ```
@@ -125,7 +125,7 @@ Site credentials are stored locally in plaintext with restricted permissions. Py
 
 ## Support
 
-[buymeacoffee.com/re_v0](https://buymeacoffee.com/re_v0)
+[buymeacoffee.com/voyd0molnar](https://buymeacoffee.com/voyd0molnar)
 
 ## Licence
 
