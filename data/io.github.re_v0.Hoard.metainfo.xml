@@ -34,6 +34,12 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.8.2" date="2026-12-18">
+      <description>
+        <p>New addresses: donations go to buymeacoffee.com/voyd0molnar, and
+        HOARD lives at github.com/Voyd0Molnar/hoard.</p>
+      </description>
+    </release>
     <release version="0.8.1" date="2026-12-05">
       <description>
         <p>HOARD speaks Simplified Chinese and Japanese: chosen under
