@@ -59,5 +59,19 @@
             <numerusform>…and %n more</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>The model has learned %n new verdict(s); the next draw uses them.</source>
+        <translation>
+            <numerusform>The model has learned %n new verdict; the next draw uses it.</numerusform>
+            <numerusform>The model has learned %n new verdicts; the next draw uses them.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Python: %n new message(s)</source>
+        <translation>
+            <numerusform>Python: %n new message</numerusform>
+            <numerusform>Python: %n new messages</numerusform>
+        </translation>
+    </message>
 </context>
 </TS>

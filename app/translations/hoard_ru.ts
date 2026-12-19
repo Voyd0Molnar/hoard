@@ -126,14 +126,6 @@
             <translation>Добавляет новое из библиотеки, ищет на выбранных сайтах по вашим самым характерным тегам, вычисляет векторы и заново обучает модель</translation>
         </message>
         <message>
-            <source>Learn again</source>
-            <translation>Переобучить</translation>
-        </message>
-        <message>
-            <source>Trains the taste model on what you keep, like and turn down</source>
-            <translation>Обучает модель вкуса на том, что у вас есть, что нравится и что отклонено</translation>
-        </message>
-        <message>
             <source>Refresh</source>
             <translation>Обновить</translation>
         </message>
@@ -150,44 +142,12 @@
             <translation>Находит изображения, подходящие под описание, в вашей библиотеке и предложениях. CLIP лучше всего понимает английский: «a girl reading in the rain». (Ctrl+F)</translation>
         </message>
         <message>
-            <source>◀ Previous</source>
-            <translation>◀ Пред.</translation>
-        </message>
-        <message>
-            <source>Next ▶</source>
-            <translation>След. ▶</translation>
-        </message>
-        <message>
-            <source>Page:</source>
-            <translation>Страница:</translation>
-        </message>
-        <message>
-            <source>of %1</source>
-            <translation>из %1</translation>
-        </message>
-        <message>
-            <source>Load more</source>
-            <translation>Загрузить ещё</translation>
-        </message>
-        <message>
-            <source>The next page under the ones on the board</source>
-            <translation>Следующая страница под теми, что уже на доске</translation>
-        </message>
-        <message>
             <source>Autoscroll</source>
             <translation>Автопрокрутка</translation>
         </message>
         <message>
             <source>Scrolls the board by itself and loads the next page at its end</source>
             <translation>Прокручивает доску сама и в её конце загружает следующую страницу</translation>
-        </message>
-        <message>
-            <source>Speed:</source>
-            <translation>Скорость:</translation>
-        </message>
-        <message>
-            <source>Pages are inactive while endless scrolling or autoscroll is on.</source>
-            <translation>Постраничная навигация отключена, пока включена бесконечная прокрутка или автопрокрутка.</translation>
         </message>
         <message>
             <source>The end of the board - autoscroll stopped.</source>
@@ -542,14 +502,6 @@ HOARD берёт изображения из библиотеки B.LAIR_QT и �
             <translation>Не удалось сохранить: %1</translation>
         </message>
         <message>
-            <source>Hidden. The model learns it at “Learn again”.</source>
-            <translation>Скрыто. Модель учтёт это при «Переобучить».</translation>
-        </message>
-        <message>
-            <source>Liked. The model learns it at “Learn again”.</source>
-            <translation>Понравилось. Модель учтёт это при «Переобучить».</translation>
-        </message>
-        <message>
             <source>Taken back.</source>
             <translation>Оценка отменена.</translation>
         </message>
@@ -700,6 +652,82 @@ HOARD берёт изображения из библиотеки B.LAIR_QT и �
         <message>
             <source>Never</source>
             <translation>Никогда</translation>
+        </message>
+        <message>
+            <source>Refresh by itself</source>
+            <translation>Обновлять автоматически</translation>
+        </message>
+        <message>
+            <source>At the end of the suggestions, a new order of them instead of stopping; new ones are looked for when few are left</source>
+            <translation>В конце предложений — новый их порядок вместо остановки; когда их остаётся мало, ищутся новые</translation>
+        </message>
+        <message>
+            <source>Speed</source>
+            <translation>Скорость</translation>
+        </message>
+        <message>
+            <source>Opens the ML log</source>
+            <translation>Открывает журнал ML</translation>
+        </message>
+        <message>
+            <source>You have seen all the suggestions there are for now; they rest for ten days or so.
+
+“Find new” looks for more.</source>
+            <translation>Все предложения, какие сейчас есть, уже показаны; они отдыхают дней десять.
+
+«Найти новые» ищет ещё.</translation>
+        </message>
+        <message>
+            <source>You have seen all the suggestions there are for now - looking for new ones…</source>
+            <translation>Все предложения, какие сейчас есть, уже показаны — ищем новые…</translation>
+        </message>
+        <message>
+            <source>A new order of the suggestions, without the ones you have seen</source>
+            <translation>Новый порядок предложений, без уже показанных</translation>
+        </message>
+        <message>
+            <source>Pages are inactive while autoscroll is on.</source>
+            <translation>Постраничная навигация отключена, пока включена автопрокрутка.</translation>
+        </message>
+        <message>
+            <source>Previous page (Ctrl+Page Up)</source>
+            <translation>Предыдущая страница (Ctrl+Page Up)</translation>
+        </message>
+        <message>
+            <source>Next page (Ctrl+Page Down)</source>
+            <translation>Следующая страница (Ctrl+Page Down)</translation>
+        </message>
+        <message>
+            <source>Hidden.</source>
+            <translation>Скрыто.</translation>
+        </message>
+        <message>
+            <source>Liked.</source>
+            <translation>Понравилось.</translation>
+        </message>
+        <message>
+            <source>Learning your taste in the background…</source>
+            <translation>Модель учится вашему вкусу в фоне…</translation>
+        </message>
+        <message numerus="yes">
+            <source>The model has learned %n new verdict(s); the next draw uses them.</source>
+            <translation>
+                <numerusform>Модель усвоила %n новую оценку; следующий порядок её учтёт.</numerusform>
+                <numerusform>Модель усвоила %n новые оценки; следующий порядок их учтёт.</numerusform>
+                <numerusform>Модель усвоила %n новых оценок; следующий порядок их учтёт.</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Learning failed - details in the ML log.</source>
+            <translation>Обучение не удалось — подробности в журнале ML.</translation>
+        </message>
+        <message numerus="yes">
+            <source>Python: %n new message(s)</source>
+            <translation>
+                <numerusform>Python: %n новое сообщение</numerusform>
+                <numerusform>Python: %n новых сообщения</numerusform>
+                <numerusform>Python: %n новых сообщений</numerusform>
+            </translation>
         </message>
     </context>
     <context>

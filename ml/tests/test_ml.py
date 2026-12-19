@@ -91,7 +91,7 @@ class Database(TempEnv):
 
     def test_schema_applies_again(self):
         pindb.connect().close()
-        self.assertEqual(self.db.execute("PRAGMA user_version").fetchone()[0], 5)
+        self.assertEqual(self.db.execute("PRAGMA user_version").fetchone()[0], 6)
 
     def test_a_first_version_file_gets_the_new_columns(self):
         old = self.dir / "old.sqlite3"

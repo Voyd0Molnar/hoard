@@ -130,13 +130,14 @@ MasonryView::MasonryView(QWidget *parent)
 
 QVector<MasonryView::CardAction> MasonryView::actionsFor(const Pin &pin)
 {
-    QVector<CardAction> actions{CardAction::Like};
+    QVector<CardAction> actions;
     if (!pin.isLibrary()) {
         actions.append(CardAction::Hide);
         if (!pin.postId.isEmpty())
             actions.append(CardAction::Save);
     }
     actions.append(CardAction::Copy);
+    actions.append(CardAction::Like);
     return actions;
 }
 
@@ -162,12 +163,15 @@ QRect MasonryView::actionRect(int pinIndex, CardAction action) const
         return {};
     const QVector<CardAction> actions = actionsFor(m_pins->at(pinIndex));
     const int which = int(actions.indexOf(action));
-    const QRect card = cardRect(item);
-    const int row = int(actions.size()) * kButton + int(actions.size() - 1) * kButtonGap;
-    if (which < 0 || card.width() < row + 2 * kButtonMargin || card.height() < kButton + 2 * kButtonMargin)
+    if (which < 0)
         return {};
-    const int left = card.right() - kButtonMargin - row + 1;
-    return QRect(left + which * (kButton + kButtonGap), card.bottom() - kButtonMargin - kButton + 1, kButton, kButton);
+    // Counted from the corner: on a narrow card the ones that fit.
+    const int fromRight = int(actions.size()) - 1 - which;
+    const QRect card = cardRect(item);
+    const int reach = (fromRight + 1) * kButton + fromRight * kButtonGap;
+    if (card.width() < reach + 2 * kButtonMargin || card.height() < kButton + 2 * kButtonMargin)
+        return {};
+    return QRect(card.right() - kButtonMargin - reach + 1, card.bottom() - kButtonMargin - kButton + 1, kButton, kButton);
 }
 
 int MasonryView::buttonAt(int pinIndex, const QPoint &viewportPos) const
@@ -184,25 +188,30 @@ int MasonryView::buttonAt(int pinIndex, const QPoint &viewportPos) const
     return -1;
 }
 
-void MasonryView::paintButtons(QPainter &painter, const Pin &pin, const QRect &) const
+void MasonryView::paintButtons(QPainter &painter, int pinIndex, bool hovered) const
 {
-    const int pinIndex = m_hovered;
+    const Pin &pin = m_pins->at(pinIndex);
     const QVector<CardAction> actions = actionsFor(pin);
     for (int i = 0; i < actions.size(); ++i) {
         const CardAction action = actions.at(i);
+        if (!hovered && action != CardAction::Like)
+            continue;
         const QRect button = actionRect(pinIndex, action);
         if (button.isEmpty())
             continue;
         const bool liked = action == CardAction::Like && pin.verdict > 0;
-        const bool hot = i == m_hoveredButton;
+        const bool hot = hovered && i == m_hoveredButton;
         painter.save();
         painter.setPen(Qt::NoPen);
-        painter.setBrush(liked ? QColor(0xe0, 0x1b, 0x24) : QColor(255, 255, 255, hot ? 255 : 225));
+        // Away from the mouse ♥ is quieter, unless it is red.
+        painter.setBrush(liked ? QColor(0xe0, 0x1b, 0x24) : QColor(255, 255, 255, hot ? 255 : (hovered ? 225 : 150)));
         painter.drawEllipse(hot ? button.adjusted(-2, -2, 2, 2) : button);
         painter.translate(button.center() - QPointF(8, 8) + QPointF(0.5, 0.5));
         drawSymbol(painter, action, liked, liked ? Qt::white : QColor(0x24, 0x1f, 0x31));
         painter.restore();
     }
+    if (!hovered)
+        return;
 
     // A click anywhere else on the card: say so in the corner.
     const QString hint = tr("More like this");
@@ -425,14 +434,9 @@ void MasonryView::paintEvent(QPaintEvent *)
             painter.fillRect(target, QColor(0, 0, 0, 60));
         painter.restore();
 
-        // Badges: what is already kept, and what was liked.
-        QStringList badges;
-        if (pin.isLibrary())
-            badges << tr("yours");
-        if (pin.verdict > 0)
-            badges << QStringLiteral("♥");
-        if (!badges.isEmpty()) {
-            const QString text = badges.join(QStringLiteral("  "));
+        // A badge for what is already kept; what was liked has its red ♥.
+        if (pin.isLibrary()) {
+            const QString text = tr("yours");
             QFont font = painter.font();
             font.setBold(true);
             painter.setFont(font);
@@ -444,8 +448,7 @@ void MasonryView::paintEvent(QPaintEvent *)
             painter.setPen(Qt::white);
             painter.drawText(placed, Qt::AlignCenter, text);
         }
-        if (pinIndex == m_hovered)
-            paintButtons(painter, pin, target);
+        paintButtons(painter, pinIndex, pinIndex == m_hovered);
     }
 
     if (m_pictures.size() > kMaxPictures) {

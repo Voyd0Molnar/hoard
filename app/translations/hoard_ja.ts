@@ -122,14 +122,6 @@
             <translation>新しく探す</translation>
         </message>
         <message>
-            <source>Learn again</source>
-            <translation>再学習</translation>
-        </message>
-        <message>
-            <source>Trains the taste model on what you keep, like and turn down</source>
-            <translation>残したもの、いいねしたもの、断ったものから好みモデルを学習します</translation>
-        </message>
-        <message>
             <source>ML log</source>
             <translation>ML ログ</translation>
         </message>
@@ -266,44 +258,12 @@ Click “Find new” to look for pictures like the ones in your library.</source
             <translation>説明に合う画像をライブラリとおすすめから探します。CLIP は英語を最もよく理解します:「a girl reading in the rain」。（Ctrl+F）</translation>
         </message>
         <message>
-            <source>◀ Previous</source>
-            <translation>◀ 前へ</translation>
-        </message>
-        <message>
-            <source>Next ▶</source>
-            <translation>次へ ▶</translation>
-        </message>
-        <message>
-            <source>Page:</source>
-            <translation>ページ:</translation>
-        </message>
-        <message>
-            <source>of %1</source>
-            <translation>/ %1</translation>
-        </message>
-        <message>
-            <source>Load more</source>
-            <translation>さらに読み込む</translation>
-        </message>
-        <message>
-            <source>The next page under the ones on the board</source>
-            <translation>ボード上のページの下に次のページを読み込みます</translation>
-        </message>
-        <message>
             <source>Autoscroll</source>
             <translation>自動スクロール</translation>
         </message>
         <message>
             <source>Scrolls the board by itself and loads the next page at its end</source>
             <translation>ボードを自動でスクロールし、末尾で次のページを読み込みます</translation>
-        </message>
-        <message>
-            <source>Speed:</source>
-            <translation>速度:</translation>
-        </message>
-        <message>
-            <source>Pages are inactive while endless scrolling or autoscroll is on.</source>
-            <translation>無限スクロールまたは自動スクロールがオンの間は、ページは使えません。</translation>
         </message>
         <message>
             <source>The end of the board - autoscroll stopped.</source>
@@ -520,14 +480,6 @@ HOARD は B.LAIR_QT のライブラリと、☰ → ライブラリ で選んだ
             <translation>保存できませんでした: %1</translation>
         </message>
         <message>
-            <source>Hidden. The model learns it at “Learn again”.</source>
-            <translation>非表示にしました。モデルは「再学習」でこれを学びます。</translation>
-        </message>
-        <message>
-            <source>Liked. The model learns it at “Learn again”.</source>
-            <translation>いいねしました。モデルは「再学習」でこれを学びます。</translation>
-        </message>
-        <message>
             <source>Taken back.</source>
             <translation>取り消しました。</translation>
         </message>
@@ -684,6 +636,78 @@ HOARD は B.LAIR_QT のライブラリと、☰ → ライブラリ で選んだ
         <message>
             <source>Never</source>
             <translation>今後表示しない</translation>
+        </message>
+        <message>
+            <source>Refresh by itself</source>
+            <translation>自動で更新</translation>
+        </message>
+        <message>
+            <source>At the end of the suggestions, a new order of them instead of stopping; new ones are looked for when few are left</source>
+            <translation>おすすめの最後で止まらずに新しい順番にします。残りが少ないときは新しく探します</translation>
+        </message>
+        <message>
+            <source>Speed</source>
+            <translation>速度</translation>
+        </message>
+        <message>
+            <source>Opens the ML log</source>
+            <translation>ML ログを開きます</translation>
+        </message>
+        <message>
+            <source>You have seen all the suggestions there are for now; they rest for ten days or so.
+
+“Find new” looks for more.</source>
+            <translation>今あるおすすめはすべて表示済みです。十日ほど休ませます。
+
+「新しく探す」でさらに探せます。</translation>
+        </message>
+        <message>
+            <source>You have seen all the suggestions there are for now - looking for new ones…</source>
+            <translation>今あるおすすめはすべて表示済みです。新しく探しています…</translation>
+        </message>
+        <message>
+            <source>A new order of the suggestions, without the ones you have seen</source>
+            <translation>表示済みのものを除いた、新しいおすすめの順番</translation>
+        </message>
+        <message>
+            <source>Pages are inactive while autoscroll is on.</source>
+            <translation>自動スクロールがオンの間は、ページは使えません。</translation>
+        </message>
+        <message>
+            <source>Previous page (Ctrl+Page Up)</source>
+            <translation>前のページ（Ctrl+Page Up）</translation>
+        </message>
+        <message>
+            <source>Next page (Ctrl+Page Down)</source>
+            <translation>次のページ（Ctrl+Page Down）</translation>
+        </message>
+        <message>
+            <source>Hidden.</source>
+            <translation>非表示にしました。</translation>
+        </message>
+        <message>
+            <source>Liked.</source>
+            <translation>いいねしました。</translation>
+        </message>
+        <message>
+            <source>Learning your taste in the background…</source>
+            <translation>バックグラウンドで好みを学習しています…</translation>
+        </message>
+        <message numerus="yes">
+            <source>The model has learned %n new verdict(s); the next draw uses them.</source>
+            <translation>
+                <numerusform>モデルが新しい評価を %n 件学習しました。次の並び順から使われます。</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Learning failed - details in the ML log.</source>
+            <translation>学習に失敗しました。詳細は ML ログにあります。</translation>
+        </message>
+        <message numerus="yes">
+            <source>Python: %n new message(s)</source>
+            <translation>
+                <numerusform>Python: 新しいメッセージ %n 件</numerusform>
+            </translation>
         </message>
     </context>
     <context>

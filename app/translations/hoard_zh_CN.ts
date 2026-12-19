@@ -122,14 +122,6 @@
             <translation>寻找新图</translation>
         </message>
         <message>
-            <source>Learn again</source>
-            <translation>重新学习</translation>
-        </message>
-        <message>
-            <source>Trains the taste model on what you keep, like and turn down</source>
-            <translation>根据你保留、喜欢和拒绝的内容训练品味模型</translation>
-        </message>
-        <message>
             <source>ML log</source>
             <translation>ML 日志</translation>
         </message>
@@ -266,44 +258,12 @@ Click “Find new” to look for pictures like the ones in your library.</source
             <translation>在你的图库和推荐中查找符合描述的图片。CLIP 最擅长理解英文：“a girl reading in the rain”。（Ctrl+F）</translation>
         </message>
         <message>
-            <source>◀ Previous</source>
-            <translation>◀ 上一页</translation>
-        </message>
-        <message>
-            <source>Next ▶</source>
-            <translation>下一页 ▶</translation>
-        </message>
-        <message>
-            <source>Page:</source>
-            <translation>页：</translation>
-        </message>
-        <message>
-            <source>of %1</source>
-            <translation>共 %1 页</translation>
-        </message>
-        <message>
-            <source>Load more</source>
-            <translation>加载更多</translation>
-        </message>
-        <message>
-            <source>The next page under the ones on the board</source>
-            <translation>在图墙上已有页面的下方加载下一页</translation>
-        </message>
-        <message>
             <source>Autoscroll</source>
             <translation>自动滚动</translation>
         </message>
         <message>
             <source>Scrolls the board by itself and loads the next page at its end</source>
             <translation>自动滚动图墙，到底部时加载下一页</translation>
-        </message>
-        <message>
-            <source>Speed:</source>
-            <translation>速度：</translation>
-        </message>
-        <message>
-            <source>Pages are inactive while endless scrolling or autoscroll is on.</source>
-            <translation>开启无限滚动或自动滚动时，分页不可用。</translation>
         </message>
         <message>
             <source>The end of the board - autoscroll stopped.</source>
@@ -520,14 +480,6 @@ HOARD 从 B.LAIR_QT 的图库以及你在 ☰ → 图库 中选择的文件夹�
             <translation>无法保存：%1</translation>
         </message>
         <message>
-            <source>Hidden. The model learns it at “Learn again”.</source>
-            <translation>已隐藏。模型会在“重新学习”时学到这一点。</translation>
-        </message>
-        <message>
-            <source>Liked. The model learns it at “Learn again”.</source>
-            <translation>已喜欢。模型会在“重新学习”时学到这一点。</translation>
-        </message>
-        <message>
             <source>Taken back.</source>
             <translation>已撤回。</translation>
         </message>
@@ -684,6 +636,78 @@ HOARD 从 B.LAIR_QT 的图库以及你在 ☰ → 图库 中选择的文件夹�
         <message>
             <source>Never</source>
             <translation>不再提醒</translation>
+        </message>
+        <message>
+            <source>Refresh by itself</source>
+            <translation>自动刷新</translation>
+        </message>
+        <message>
+            <source>At the end of the suggestions, a new order of them instead of stopping; new ones are looked for when few are left</source>
+            <translation>推荐到底时换一个新顺序，而不是停下；剩下不多时会寻找新图</translation>
+        </message>
+        <message>
+            <source>Speed</source>
+            <translation>速度</translation>
+        </message>
+        <message>
+            <source>Opens the ML log</source>
+            <translation>打开 ML 日志</translation>
+        </message>
+        <message>
+            <source>You have seen all the suggestions there are for now; they rest for ten days or so.
+
+“Find new” looks for more.</source>
+            <translation>目前所有的推荐都已看过；它们会休息十天左右。
+
+“寻找新图”会找来更多。</translation>
+        </message>
+        <message>
+            <source>You have seen all the suggestions there are for now - looking for new ones…</source>
+            <translation>目前所有的推荐都已看过——正在寻找新图…</translation>
+        </message>
+        <message>
+            <source>A new order of the suggestions, without the ones you have seen</source>
+            <translation>新的推荐顺序，不含已看过的</translation>
+        </message>
+        <message>
+            <source>Pages are inactive while autoscroll is on.</source>
+            <translation>开启自动滚动时，分页不可用。</translation>
+        </message>
+        <message>
+            <source>Previous page (Ctrl+Page Up)</source>
+            <translation>上一页（Ctrl+Page Up）</translation>
+        </message>
+        <message>
+            <source>Next page (Ctrl+Page Down)</source>
+            <translation>下一页（Ctrl+Page Down）</translation>
+        </message>
+        <message>
+            <source>Hidden.</source>
+            <translation>已隐藏。</translation>
+        </message>
+        <message>
+            <source>Liked.</source>
+            <translation>已喜欢。</translation>
+        </message>
+        <message>
+            <source>Learning your taste in the background…</source>
+            <translation>正在后台学习你的喜好…</translation>
+        </message>
+        <message numerus="yes">
+            <source>The model has learned %n new verdict(s); the next draw uses them.</source>
+            <translation>
+                <numerusform>模型已学会 %n 条新评价；下一次排序会用上。</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Learning failed - details in the ML log.</source>
+            <translation>学习失败——详情见 ML 日志。</translation>
+        </message>
+        <message numerus="yes">
+            <source>Python: %n new message(s)</source>
+            <translation>
+                <numerusform>Python：%n 条新消息</numerusform>
+            </translation>
         </message>
     </context>
     <context>

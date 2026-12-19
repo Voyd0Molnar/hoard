@@ -9,6 +9,7 @@
 
 #include "Pin.h"
 
+#include <QDateTime>
 #include <QHash>
 #include <QSqlDatabase>
 #include <QString>
@@ -56,6 +57,18 @@ public:
     // +1, -1, or 0 to forget what was said. Updates pins() too.
     bool setVerdict(int pinIndex, int verdict);
 
+    // The address a shown suggestion rests by: the MD5 or SHA-1 most sites
+    // name their files by (as ml/hoard_ml/boorus.py file_hash finds it), so
+    // the same picture from another site counts too; else the post's
+    // address; else its id.
+    static QString restKey(const QString &fileUrl, const QString &postUrl, qint64 id);
+    // When each address was last shown on the board.
+    const QHash<QString, QDateTime> &shown() const { return m_shown; }
+    bool markShown(const QStringList &addresses, const QDateTime &at);
+    // Verdicts said since the taste model was last trained (all of them
+    // when it never was).
+    int verdictsSinceTraining();
+
 private:
     QSqlDatabase m_db;
     QString m_connection;
@@ -68,4 +81,5 @@ private:
     QHash<int, int> m_pinOfRow;
     Matrix m_clipVectors;
     QHash<int, int> m_pinOfClipRow;
+    QHash<QString, QDateTime> m_shown;
 };

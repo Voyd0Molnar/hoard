@@ -124,7 +124,8 @@ QVector<FeedItem> feed(const FeedInput &input)
     QVector<FeedItem> candidates;
     for (int i = 0; i < pins.size(); ++i) {
         const Pin &pin = pins.at(i);
-        if (pin.isLibrary() || pin.isCopy() || pin.verdict != 0 || isBlacklisted(pin, input.blacklist))
+        if (pin.isLibrary() || pin.isCopy() || pin.verdict != 0 || isBlacklisted(pin, input.blacklist)
+            || (input.resting && input.resting->contains(pin.id)))
             continue;
         // A post without tags (some sites, some plugins) has no vector in tag
         // space: it still comes, with a neutral score and no interest.

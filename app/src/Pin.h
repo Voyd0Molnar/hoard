@@ -41,6 +41,8 @@ struct Pin {
     int clipRow = -1;
     // +1 liked, -1 "not for me", 0 nothing said.
     int verdict = 0;
+    // What a suggestion rests by once shown (PinStore::restKey).
+    QString restKey;
 
     bool isLibrary() const { return kind == QLatin1String("library"); }
     bool isCopy() const { return duplicateOf != 0 && !isLibrary(); }

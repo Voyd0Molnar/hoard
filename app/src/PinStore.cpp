@@ -11,12 +11,14 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSqlError>
 #include <QSqlQuery>
 
-#include <array>
 #include <QStandardPaths>
+#include <QUrl>
 #include <QUuid>
+#include <array>
 #include <cstring>
 
 namespace {
@@ -48,6 +50,14 @@ QStringList schemaStatements()
             statements.append(statement.trimmed());
     }
     return statements;
+}
+
+// How long shown addresses are kept: longer than any suggestion rests.
+constexpr int kShownKeptDays = 30;
+
+QString isoTime(const QDateTime &at)
+{
+    return at.toUTC().toString(Qt::ISODateWithMs);
 }
 
 } // namespace
@@ -113,6 +123,10 @@ bool PinStore::open(const QString &path)
             return false;
         }
     }
+    // What was shown long ago is forgotten.
+    q.prepare(QStringLiteral("DELETE FROM shown WHERE at < :cutoff"));
+    q.bindValue(QStringLiteral(":cutoff"), isoTime(QDateTime::currentDateTimeUtc().addDays(-kShownKeptDays)));
+    q.exec();
     return reload();
 }
 
@@ -126,11 +140,12 @@ bool PinStore::reload()
     m_pinOfRow.clear();
     m_clipVectors = Matrix();
     m_pinOfClipRow.clear();
+    m_shown.clear();
 
     QSqlQuery q(m_db);
     q.prepare(QStringLiteral(
         "SELECT images.id, kind, source, post_id, local_path, thumb_path, post_url, tags, rating, width, height,"
-        "       feedback.verdict, tagspace.vector, guessed_tags, clip.vector, duplicate_of"
+        "       feedback.verdict, tagspace.vector, guessed_tags, clip.vector, duplicate_of, file_url"
         " FROM images"
         " LEFT JOIN feedback ON feedback.image_id = images.id"
         " LEFT JOIN embeddings AS tagspace ON tagspace.image_id = images.id AND tagspace.model = :model"
@@ -159,6 +174,8 @@ bool PinStore::reload()
         pin.guessedTags = q.value(13).toString();
         pin.duplicateOf = q.value(15).toLongLong();
         pin.copyChecked = !q.value(15).isNull();
+        if (!pin.isLibrary())
+            pin.restKey = restKey(q.value(16).toString(), pin.postUrl, pin.id);
         const QByteArray blob = q.value(12).toByteArray();
         if (!blob.isEmpty()) {
             const std::vector<float> values = floatsFromBlob(blob);
@@ -206,6 +223,11 @@ bool PinStore::reload()
         }
     }
 
+    if (q.exec(QStringLiteral("SELECT address, at FROM shown"))) {
+        while (q.next())
+            m_shown.insert(q.value(0).toString(), QDateTime::fromString(q.value(1).toString(), Qt::ISODateWithMs));
+    }
+
     q.prepare(QStringLiteral("SELECT centroid FROM clusters WHERE model = :model ORDER BY size DESC, idx"));
     q.bindValue(QStringLiteral(":model"), QString::fromLatin1(kModel));
     if (q.exec()) {
@@ -248,4 +270,61 @@ int PinStore::indexOfId(qint64 id) const
             return i;
     }
     return -1;
+}
+
+QString PinStore::restKey(const QString &fileUrl, const QString &postUrl, qint64 id)
+{
+    // As file_hash: 40 or 32 hex digits, not part of a longer run; in the
+    // file's name, or anywhere in the address's path (Moebooru's folders).
+    static const QRegularExpression hash(QStringLiteral("(?<![0-9a-f])([0-9a-f]{40}|[0-9a-f]{32})(?![0-9a-f])"));
+    if (!fileUrl.isEmpty()) {
+        const QUrl url(fileUrl);
+        const QString path = url.path().toLower();
+        QRegularExpressionMatch match = hash.match(path.section(QLatin1Char('/'), -1));
+        if (!match.hasMatch() && !url.host().isEmpty())
+            match = hash.match(path);
+        if (match.hasMatch())
+            return match.captured(1);
+    }
+    if (!postUrl.isEmpty())
+        return postUrl;
+    return QStringLiteral("id:") + QString::number(id);
+}
+
+bool PinStore::markShown(const QStringList &addresses, const QDateTime &at)
+{
+    if (addresses.isEmpty())
+        return true;
+    m_db.transaction();
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral("INSERT OR REPLACE INTO shown (address, at) VALUES (:address, :at)"));
+    const QString when = isoTime(at);
+    for (const QString &address : addresses) {
+        q.bindValue(QStringLiteral(":address"), address);
+        q.bindValue(QStringLiteral(":at"), when);
+        if (!q.exec()) {
+            m_error = q.lastError().text();
+            m_db.rollback();
+            return false;
+        }
+    }
+    if (!m_db.commit()) {
+        m_error = m_db.lastError().text();
+        return false;
+    }
+    for (const QString &address : addresses)
+        m_shown.insert(address, at);
+    return true;
+}
+
+int PinStore::verdictsSinceTraining()
+{
+    // Both times are UTC in ISO form, so they compare as text.
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral("SELECT COUNT(*) FROM feedback"
+                             " WHERE at > COALESCE((SELECT trained_at FROM taste WHERE model = :model), '')"));
+    q.bindValue(QStringLiteral(":model"), QString::fromLatin1(kModel));
+    if (q.exec() && q.next())
+        return q.value(0).toInt();
+    return 0;
 }

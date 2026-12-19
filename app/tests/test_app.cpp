@@ -21,6 +21,7 @@
 #include <QMouseEvent>
 #include <QDateTime>
 #include <QTimeZone>
+#include <QThread>
 #include <QTimer>
 #include <QScrollBar>
 #include <QTranslator>
@@ -41,7 +42,11 @@
 #include <QSlider>
 #include <QSettings>
 #include <QMenu>
+#include <QToolBar>
 #include <QToolButton>
+#include <QLabel>
+#include <QLayout>
+#include <QAction>
 #include <QImage>
 #include <QSqlDatabase>
 #include <QSqlError>
@@ -49,7 +54,9 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QUuid>
+#include <algorithm>
 #include <array>
+#include <memory>
 #include <cmath>
 #include <functional>
 #include <iostream>
@@ -723,10 +730,10 @@ void testCards()
 
     using Action = MasonryView::CardAction;
     const Pin &kept = window.store().pins().at(window.store().indexOfId(1));
-    check("a candidate has like, hide, save and copy",
+    check("a candidate has hide, save, copy and ♥ in the corner",
           MasonryView::actionsFor(window.store().pins().at(first))
-              == QVector<Action>({Action::Like, Action::Hide, Action::Save, Action::Copy}));
-    check("a kept picture has like and copy", MasonryView::actionsFor(kept) == QVector<Action>({Action::Like, Action::Copy}));
+              == QVector<Action>({Action::Hide, Action::Save, Action::Copy, Action::Like}));
+    check("a kept picture has copy and ♥", MasonryView::actionsFor(kept) == QVector<Action>({Action::Copy, Action::Like}));
 
     const QRect like = board->actionRect(first, Action::Like);
     check("the buttons sit inside the card", !like.isEmpty()
@@ -791,7 +798,7 @@ void testCards()
     check("a saved picture stays where it was", idsBefore == idsAfter);
     const int savedIndex = window.store().indexOfId(savedId);
     check("now marked as yours, without save or hide", savedIndex >= 0 && window.store().pins().at(savedIndex).isLibrary()
-              && MasonryView::actionsFor(window.store().pins().at(savedIndex)) == QVector<Action>({Action::Like, Action::Copy}));
+              && MasonryView::actionsFor(window.store().pins().at(savedIndex)) == QVector<Action>({Action::Copy, Action::Like}));
     window.refresh();
     check("until the view is worked out again", !board->items().contains(window.store().indexOfId(savedId)));
 
@@ -1211,7 +1218,7 @@ void testNoise()
 
 void testPagesAndEndless()
 {
-    begin("Pages as in B.LAIR_QT, the endless board, autoscroll, and going back after a reload");
+    begin("Numbered pages, the endless board, autoscroll, and going back after a reload");
     QFile::remove(Library::settingsPath());
     QTemporaryDir dir;
     const QString path = boardDatabase(dir, 600);
@@ -1222,37 +1229,63 @@ void testPagesAndEndless()
     QCoreApplication::processEvents();
     window.showFeed();
     check("600 suggestions, 12 pages", window.pageCount() == 12, QString::number(window.pageCount()));
-    auto *spin = window.findChild<QSpinBox *>(QStringLiteral("pageSpin"));
-    auto *previous = window.findChild<QPushButton *>(QStringLiteral("previousPage"));
-    auto *next = window.findChild<QPushButton *>(QStringLiteral("nextPage"));
-    auto *loadMoreButton = window.findChild<QPushButton *>(QStringLiteral("loadMore"));
-    auto *endless = window.findChild<QCheckBox *>(QStringLiteral("endlessCheck"));
+    auto *numbers = window.findChild<QWidget *>(QStringLiteral("pageNumbers"));
+    auto *previous = window.findChild<QToolButton *>(QStringLiteral("previousPage"));
+    auto *next = window.findChild<QToolButton *>(QStringLiteral("nextPage"));
+    auto *endless = window.findChild<QAction *>(QStringLiteral("endlessAction"));
     auto *autoscroll = window.findChild<QCheckBox *>(QStringLiteral("autoscrollCheck"));
-    if (!spin || !previous || !next || !loadMoreButton || !endless || !autoscroll) {
+    if (!numbers || !previous || !next || !endless || !autoscroll) {
         check("the paging controls are there", false);
         return;
     }
-    check("the page box spans the pages", spin->minimum() == 1 && spin->maximum() == 12 && spin->value() == 1);
-    check("on the first page only Previous is off", !previous->isEnabled() && next->isEnabled() && spin->isEnabled());
-    spin->setValue(12);
+    const auto pageTexts = [numbers]() {
+        QStringList texts;
+        for (int i = 0; i < numbers->layout()->count(); ++i) {
+            QWidget *widget = numbers->layout()->itemAt(i)->widget();
+            if (auto *button = qobject_cast<QToolButton *>(widget))
+                texts << (button->isChecked() ? QLatin1Char('[') + button->text() + QLatin1Char(']') : button->text());
+            else if (auto *label = qobject_cast<QLabel *>(widget))
+                texts << label->text();
+        }
+        return texts.join(QLatin1Char(' '));
+    };
+    const auto pageButton = [numbers](const QString &text) -> QToolButton * {
+        for (int i = 0; i < numbers->layout()->count(); ++i) {
+            auto *button = qobject_cast<QToolButton *>(numbers->layout()->itemAt(i)->widget());
+            if (button && button->text() == text)
+                return button;
+        }
+        return nullptr;
+    };
+    check("one row of numbers: the first, its neighbours and the last", pageTexts() == QStringLiteral("[1] 2 3 … 12"),
+          pageTexts());
+    check("on the first page only ‹ is off", !previous->isEnabled() && next->isEnabled() && numbers->isEnabled());
+    QToolButton *last = pageButton(QStringLiteral("12"));
+    if (last)
+        last->click();
     check("a page is chosen by its number", window.page() == 11 && window.board()->items().size() == 50
               && window.board()->items() == window.allItems().mid(550, 50));
-    check("on the last page Next and Load more are off", !next->isEnabled() && !loadMoreButton->isEnabled());
-    spin->setValue(1);
+    check("the numbers follow it", pageTexts() == QStringLiteral("1 … 10 11 [12]"), pageTexts());
+    check("on the last page › is off", !next->isEnabled());
+    pageButton(QStringLiteral("1"))->click();
+    window.showPage(5);
+    check("in the middle two either side", pageTexts() == QStringLiteral("1 … 4 5 [6] 7 8 … 12"), pageTexts());
+    window.showPage(0);
 
-    // "Load more" puts the next page under the one on the board.
+    // Loading more (autoscroll's way) puts the next page under the one on
+    // the board.
     next->click();
-    loadMoreButton->click();
-    check("Load more appends the next page", window.board()->items() == window.allItems().mid(50, 100)
-              && window.page() == 2 && spin->value() == 3);
+    window.loadMore();
+    check("loading more appends the next page", window.board()->items() == window.allItems().mid(50, 100)
+              && window.page() == 2 && pageTexts().contains(QStringLiteral("[3]")));
     previous->click();
-    check("Previous goes to the page before the first one shown", window.page() == 0
+    check("‹ goes to the page before the first one shown", window.page() == 0
               && window.board()->items() == window.allItems().mid(0, 50));
     next->click();
-    loadMoreButton->click();
+    window.loadMore();
     window.reload();
     check("a reload keeps the pages loaded", window.board()->items() == window.allItems().mid(50, 100));
-    spin->setValue(1);
+    window.showPage(0);
 
     // Back survives a reload (what saving or copying does).
     const int clicked = window.board()->items().value(0, -1);
@@ -1277,8 +1310,8 @@ void testPagesAndEndless()
     QScrollBar *bar = window.board()->verticalScrollBar();
     bar->setValue(std::max(0, bar->maximum() - 300));
     autoscroll->setChecked(true);
-    check("autoscroll turns the page buttons off", !spin->isEnabled() && !previous->isEnabled() && !next->isEnabled()
-              && !spin->toolTip().isEmpty());
+    check("autoscroll turns the page buttons off", !numbers->isEnabled() && !previous->isEnabled() && !next->isEnabled()
+              && !numbers->toolTip().isEmpty());
     QElapsedTimer waited;
     waited.start();
     while (window.board()->items().size() <= 50 && waited.elapsed() < 20000)
@@ -1286,14 +1319,15 @@ void testPagesAndEndless()
     check("autoscroll loads the next page at the end", window.board()->items().size() > 50,
           QString::number(window.board()->items().size()));
     autoscroll->setChecked(false);
-    check("and the page buttons come back", spin->isEnabled() && next->isEnabled());
+    check("and the page buttons come back", numbers->isEnabled() && next->isEnabled());
 
-    // The endless board, switched on under the board.
+    // The endless board, a setting in the menu.
     endless->setChecked(true);
-    check("the checkbox switches the endless board on", Library::endlessBoard());
+    check("the menu switches the endless board on", Library::endlessBoard());
     MasonryView *board = window.board();
     check("the endless board starts with one part", board->items().size() == 50);
-    check("and turns the page buttons off", !spin->isEnabled() && !previous->isEnabled() && !next->isEnabled());
+    check("and has no page numbers", !numbers->isVisibleTo(&window) && !previous->isVisibleTo(&window)
+              && !next->isVisibleTo(&window));
     window.loadMore();
     check("and grows by another", board->items().size() == 100 && board->items() == window.allItems().mid(0, 100));
     board->verticalScrollBar()->setValue(board->verticalScrollBar()->maximum() / 2);
@@ -1313,7 +1347,7 @@ void testPagesAndEndless()
         if (button->text() == QLatin1String("Find more"))
             more = button;
     }
-    check("at its very end it offers more from the sites", more && more->isVisibleTo(&window));
+    check("at its very end the row is “Find more” alone", more && more->isVisibleTo(&window));
 
     // Autoscroll at the very end stops by itself.
     board->verticalScrollBar()->setValue(std::max(0, board->verticalScrollBar()->maximum() - 300));
@@ -1323,10 +1357,145 @@ void testPagesAndEndless()
         QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
     check("autoscroll stops at the end of the board", !autoscroll->isChecked());
     endless->setChecked(false);
-    check("the checkbox switches it off again", !Library::endlessBoard() && board->items().size() == 50 && spin->isEnabled());
+    check("the menu switches it off again", !Library::endlessBoard() && board->items().size() == 50
+              && numbers->isVisibleTo(&window));
     QFile::remove(Library::settingsPath());
 }
 
+void testSimplerWindow()
+{
+    begin("One row on top, the log in the status bar, learning by itself, resting suggestions, refreshing by itself");
+    QFile::remove(Library::settingsPath());
+    QTemporaryDir dir;
+    const QString path = boardDatabase(dir, 120);
+    auto window = std::make_unique<MainWindow>(path);
+    QList<QStringList> ran;
+    window->pythonHook = [&ran](const QList<QStringList> &commands) { ran.append(commands); };
+    window->resize(1000, 800);
+    window->show();
+    QCoreApplication::processEvents();
+
+    // The bar: no Learn again, no Refresh, no log; the views as one switch.
+    auto *toolbar = window->findChild<QToolBar *>(QStringLiteral("mainToolbar"));
+    QStringList texts;
+    for (QAction *action : toolbar->actions())
+        texts << action->text();
+    check("the bar has no “Learn again”, “Refresh” or ML log", !texts.contains(QStringLiteral("Learn again"))
+              && !texts.contains(QStringLiteral("Refresh")) && !texts.contains(QStringLiteral("ML log")),
+          texts.join(QLatin1Char('|')));
+    auto *feedButton = window->findChild<QToolButton *>(QStringLiteral("viewFeed"));
+    auto *libraryButton = window->findChild<QToolButton *>(QStringLiteral("viewLibrary"));
+    auto *context = window->findChild<QToolButton *>(QStringLiteral("viewContext"));
+    check("For you is marked", feedButton && feedButton->isChecked() && !context->isVisibleTo(window.get()));
+    libraryButton->click();
+    check("a click on Library shows it and marks it", window->mode() == MainWindow::Mode::Library
+              && libraryButton->isChecked() && !feedButton->isChecked());
+    window->showTag(QStringLiteral("cat&dog"));
+    check("a tag is the view of the moment, marked", context->isVisibleTo(window.get()) && context->isChecked()
+              && context->toolTip() == QStringLiteral("Tag: cat&dog") && !libraryButton->isChecked(),
+          context->text());
+    window->showFeed();
+    check("and leaves with it", !context->isVisibleTo(window.get()) && feedButton->isChecked());
+    QStringList menuTexts;
+    for (QAction *action : window->findChild<QToolButton *>(QStringLiteral("primaryMenu"))->menu()->actions())
+        menuTexts << action->text();
+    check("the menu has Refresh, the endless board, refreshing by itself and the log",
+          menuTexts.contains(QStringLiteral("Refresh")) && menuTexts.contains(QStringLiteral("Endless scrolling"))
+              && menuTexts.contains(QStringLiteral("Refresh by itself")) && menuTexts.contains(QStringLiteral("ML log")),
+          menuTexts.join(QLatin1Char('|')));
+    auto *refreshAction = window->findChild<QAction *>(QStringLiteral("refreshAction"));
+    check("Refresh is still F5", refreshAction && refreshAction->shortcut() == QKeySequence(QKeySequence::Refresh));
+
+    // The model learns by itself after ten verdicts.
+    const QVector<int> board = window->board()->items();
+    ran.clear();
+    for (int i = 0; i < MainWindow::kTrainAfterVerdicts - 1; ++i)
+        window->act(board.at(i), MasonryView::CardAction::Like);
+    check("nine verdicts wait for more", ran.isEmpty() && window->untrainedVerdicts() == 9);
+    window->act(board.at(9), MasonryView::CardAction::Like);
+    check("the tenth trains in the background", ran == QList<QStringList>({{QStringLiteral("train")}})
+              && window->untrainedVerdicts() == 0);
+    window->act(board.at(10), MasonryView::CardAction::Like);
+    ran.clear();
+    window->trainInBackground();
+    check("a quiet moment trains what is left", ran == QList<QStringList>({{QStringLiteral("train")}}));
+    for (int i = 0; i <= 10; ++i)
+        window->act(board.at(i), MasonryView::CardAction::Like);
+
+    // Shown and passed over: resting.
+    check("a file's hash is its rest address",
+          PinStore::restKey(QStringLiteral("https://cdn.donmai.us/original/ab/cd/0123456789abcdef0123456789abcdef.jpg"),
+                            QStringLiteral("https://danbooru.donmai.us/posts/1"), 5)
+              == QStringLiteral("0123456789abcdef0123456789abcdef"));
+    check("in Moebooru's folder too",
+          PinStore::restKey(QStringLiteral("https://files.yande.re/image/0123456789abcdef0123456789abcdef/yande.re%201.jpg"),
+                            {}, 5) == QStringLiteral("0123456789abcdef0123456789abcdef"));
+    check("else the post's address, else the id",
+          PinStore::restKey({}, QStringLiteral("https://d/posts/1"), 5) == QStringLiteral("https://d/posts/1")
+              && PinStore::restKey({}, {}, 5) == QStringLiteral("id:5"));
+    window->showFeed();
+    const QVector<int> firstPage = window->board()->items();
+    check("the first page is noted as shown", window->store().shown().size() == 50,
+          QString::number(window->store().shown().size()));
+    window->refresh(false);
+    check("working the view out again keeps what this draw has shown", window->board()->items() == firstPage);
+    window->refresh(true);
+    bool restsAll = window->allItems().size() == 70;
+    for (const int index : firstPage)
+        restsAll = restsAll && !window->allItems().contains(index);
+    check("a new draw leaves the shown ones out", restsAll, QString::number(window->allItems().size()));
+    window.reset();
+    // A start is never within the millisecond of the last thing shown.
+    QThread::msleep(5);
+    window = std::make_unique<MainWindow>(path);
+    window->pythonHook = [&ran](const QList<QStringList> &commands) { ran.append(commands); };
+    check("and so does the next start", window->allItems().size() == 20, QString::number(window->allItems().size()));
+    {
+        // Eleven days later they are back.
+        QStringList addresses;
+        for (const Pin &pin : window->store().pins()) {
+            if (!pin.isLibrary())
+                addresses << pin.restKey;
+        }
+        window->store().markShown(addresses, QDateTime::currentDateTimeUtc().addDays(-11));
+    }
+    window.reset();
+    window = std::make_unique<MainWindow>(path);
+    window->pythonHook = [&ran](const QList<QStringList> &commands) { ran.append(commands); };
+    window->resize(1000, 800);
+    window->show();
+    QCoreApplication::processEvents();
+    check("after ten and a half days they come back", window->allItems().size() == 120,
+          QString::number(window->allItems().size()));
+
+    // Refreshing by itself: the last page goes on to a new draw.
+    auto *next = window->findChild<QToolButton *>(QStringLiteral("nextPage"));
+    QPushButton *more = nullptr;
+    for (QPushButton *button : window->findChildren<QPushButton *>()) {
+        if (button->text() == QLatin1String("Find more"))
+            more = button;
+    }
+    window->showPage(2);
+    check("without it the last page ends the feed", !next->isEnabled() && more && more->isVisibleTo(window.get()));
+    window->findChild<QAction *>(QStringLiteral("autoRefreshAction"))->setChecked(true);
+    check("the setting is kept", Library::autoRefresh());
+    check("with it › goes on and “Find more” steps aside", next->isEnabled() && !more->isVisibleTo(window.get()));
+    Library::setSetup({false, {dir.path()}, {}});
+    Library::setSuggestFrom({QStringLiteral("Danbooru")});
+    const QVector<int> secondPage = window->allItems().mid(50, 50);
+    ran.clear();
+    next->click();
+    check("the end brings a new order of what was not shown", window->page() == 0 && window->allItems().size() == 50
+              && std::is_permutation(window->allItems().begin(), window->allItems().end(), secondPage.begin()),
+          QString::number(window->allItems().size()));
+    bool fetched = false;
+    for (const QStringList &command : std::as_const(ran))
+        fetched = fetched || command.value(0) == QLatin1String("fetch");
+    check("and with few left, new ones are looked for in the background", fetched);
+    Library::setSetup({});
+    Library::setSuggestFrom({});
+    QFile::remove(Library::settingsPath());
+}
 
 void testQueue()
 {
@@ -1356,12 +1525,12 @@ void testQueue()
             ? QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)
             : QStringList();
     };
-    window.runPython({{QStringLiteral("embed")}, {QStringLiteral("train")}}, false);
+    window.runPython({{QStringLiteral("embed")}, {QStringLiteral("train")}});
     waitFor(10000, [&lines]() { return lines().size() >= 2; });
     check("without PyTorch, \"embed\" fails and \"train\" still runs",
           lines() == QStringList({QStringLiteral("embed"), QStringLiteral("train")}), lines().join(QLatin1Char(' ')));
     QFile::remove(ran);
-    window.runPython({{QStringLiteral("fetch")}, {QStringLiteral("train")}}, false);
+    window.runPython({{QStringLiteral("fetch")}, {QStringLiteral("train")}});
     waitFor(5000, [&lines]() { return !lines().isEmpty(); });
     QElapsedTimer settle;
     settle.start();
@@ -1372,7 +1541,7 @@ void testQueue()
 
     // A save does not wait for a long job.
     QFile::remove(ran);
-    window.runPython({{QStringLiteral("fetch-slow")}}, false);
+    window.runPython({{QStringLiteral("fetch-slow")}});
     waitFor(3000, [&lines]() { return !lines().isEmpty(); });
     window.runJob({{QStringLiteral("save"), QStringLiteral("1")}, {}});
     QElapsedTimer quick;
@@ -1387,7 +1556,7 @@ void testQueue()
     {
         auto *closing = new MainWindow(dir.filePath(QStringLiteral("hoard.sqlite3")));
         closing->askForFolder = []() { return QString(); };
-        closing->runPython({{QStringLiteral("fetch-slow")}, {QStringLiteral("train")}}, false);
+        closing->runPython({{QStringLiteral("fetch-slow")}, {QStringLiteral("train")}});
         waitFor(3000, [&lines]() { return !lines().isEmpty(); });
         delete closing;
     }
@@ -1695,6 +1864,7 @@ int main(int argc, char **argv)
     testTags();
     testNoise();
     testPagesAndEndless();
+    testSimplerWindow();
     testQueue();
     testStaleViews();
     testSupport();

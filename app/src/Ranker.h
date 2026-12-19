@@ -67,10 +67,12 @@ struct FeedInput {
     // the feed does not close in on what it already knows. 0 turns it off.
     int exploreEvery = 5;
     quint32 seed = 1;
+    // Suggestions shown before and passed over, by pin id: they rest.
+    const QSet<qint64> *resting = nullptr;
 };
 
 // The "for you" order: candidates nobody has judged, without blacklisted
-// tags and without copies of what is kept, ranked by the taste model and by
+// tags, without copies of what is kept and without the resting ones, ranked by the taste model and by
 // closeness to the user's interests, taking turns between the interests.
 QVector<FeedItem> feed(const FeedInput &input);
 

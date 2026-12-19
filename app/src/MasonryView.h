@@ -71,8 +71,10 @@ public:
     // The pin under a point of the viewport, or -1.
     int pinAt(const QPoint &viewportPos) const;
     const Masonry::Layout &layout() const { return m_layout; }
-    // The buttons a card has, and where one is in the viewport (empty when
-    // the card is not on the board or lacks it).
+    // The buttons a card has, left to right, ♥ last: in the corner, where
+    // it stays when the mouse is elsewhere. And where one is in the
+    // viewport (empty when the card is not on the board, lacks it, or is too
+    // narrow for it).
     static QVector<CardAction> actionsFor(const Pin &pin);
     QRect actionRect(int pinIndex, CardAction action) const;
     int hoveredPin() const { return m_hovered; }
@@ -107,7 +109,8 @@ private:
     // What is under the mouse now: the board has moved under it.
     void hoverAgain();
     void hoverAt(const QPoint &viewportPos);
-    void paintButtons(QPainter &painter, const Pin &pin, const QRect &card) const;
+    // All of a card's buttons when the mouse is on it, else ♥ alone.
+    void paintButtons(QPainter &painter, int pinIndex, bool hovered) const;
     static QString actionText(CardAction action, const Pin &pin);
 
     const QVector<Pin> *m_pins = nullptr;

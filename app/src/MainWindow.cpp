@@ -13,9 +13,11 @@
 
 #include <QAction>
 #include <QActionGroup>
+#include <QButtonGroup>
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
 #include <QDockWidget>
@@ -38,7 +40,6 @@
 #include <QScrollBar>
 #include <QSignalBlocker>
 #include <QSlider>
-#include <QSpinBox>
 #include <QStatusBar>
 #include <QTimer>
 #include <QToolBar>
@@ -88,30 +89,35 @@ MainWindow::MainWindow(const QString &databasePath, QWidget *parent)
     : QMainWindow(parent),
       m_databasePath(databasePath),
       m_board(new MasonryView(this)),
-      m_title(new QLabel(this)),
+      m_contextButton(new QToolButton(this)),
       m_backButton(new QToolButton(this)),
       m_undoButton(new QToolButton(this)),
       m_undoTimer(new QTimer(this)),
       m_pager(new QWidget(this)),
-      m_previousButton(new QPushButton(m_pager)),
-      m_nextButton(new QPushButton(m_pager)),
+      m_previousButton(new QToolButton(m_pager)),
+      m_nextButton(new QToolButton(m_pager)),
+      m_pageNumbers(new QWidget(m_pager)),
       m_moreButton(new QPushButton(m_pager)),
-      m_pageSpin(new QSpinBox(m_pager)),
-      m_pageCountLabel(new QLabel(m_pager)),
-      m_endlessCheck(new QCheckBox(m_pager)),
-      m_loadMoreButton(new QPushButton(m_pager)),
       m_autoscrollCheck(new QCheckBox(m_pager)),
       m_autoscrollSpeed(new QSlider(Qt::Horizontal, m_pager)),
       m_autoscrollTimer(new QTimer(this)),
       m_log(new QPlainTextEdit(this)),
+      m_logDock(new QDockWidget(this)),
+      m_logButton(new QToolButton(this)),
+      m_endlessAction(new QAction(this)),
+      m_autoRefreshAction(new QAction(this)),
+      m_trainTimer(new QTimer(this)),
       m_searchBox(new QLineEdit(this)),
-      m_feedSeed(QRandomGenerator::global()->generate())
+      m_feedSeed(QRandomGenerator::global()->generate()),
+      m_drawStartedAt(QDateTime::currentDateTimeUtc())
 {
     setWindowTitle(QStringLiteral("HOARD"));
     setWindowIcon(QIcon::fromTheme(QString::fromLatin1(Library::kAppId),
                                    QIcon(QStringLiteral(":/icons/io.github.re_v0.Hoard.svg"))));
     resize(1280, 860);
 
+    // One row on top: back, the views as one switch, a wide search, "Find
+    // new" and the menu; the pictures right under it.
     auto *toolbar = addToolBar(tr("View"));
     toolbar->setObjectName(QStringLiteral("mainToolbar"));
     toolbar->setMovable(false);
@@ -121,29 +127,50 @@ MainWindow::MainWindow(const QString &databasePath, QWidget *parent)
     connect(m_backButton, &QToolButton::clicked, this, &MainWindow::goBack);
     toolbar->addWidget(m_backButton);
     toolbar->addSeparator();
-    toolbar->addAction(tr("For you"), this, &MainWindow::showFeed);
-    toolbar->addAction(tr("Library"), this, &MainWindow::showLibrary);
-    toolbar->addAction(tr("Liked"), this, &MainWindow::showLiked);
+
+    auto *viewSwitch = new QWidget(toolbar);
+    viewSwitch->setObjectName(QStringLiteral("viewSwitch"));
+    auto *switchLayout = new QHBoxLayout(viewSwitch);
+    switchLayout->setContentsMargins(0, 0, 0, 0);
+    switchLayout->setSpacing(0);
+    auto *viewGroup = new QButtonGroup(viewSwitch);
+    const struct {
+        QString name;
+        QString text;
+        void (MainWindow::*show)();
+    } views[3] = {{QStringLiteral("viewFeed"), tr("For you"), &MainWindow::showFeed},
+                  {QStringLiteral("viewLibrary"), tr("Library"), &MainWindow::showLibrary},
+                  {QStringLiteral("viewLiked"), tr("Liked"), &MainWindow::showLiked}};
+    for (int i = 0; i < 3; ++i) {
+        auto *button = new QToolButton(viewSwitch);
+        button->setObjectName(views[i].name);
+        button->setText(views[i].text);
+        button->setCheckable(true);
+        button->setAutoRaise(true);
+        connect(button, &QToolButton::clicked, this, views[i].show);
+        viewGroup->addButton(button);
+        switchLayout->addWidget(button);
+        m_viewButtons[i] = button;
+    }
+    // The view of the moment, marked as the others are; it has no click.
+    m_contextButton->setParent(viewSwitch);
+    m_contextButton->setObjectName(QStringLiteral("viewContext"));
+    m_contextButton->setCheckable(true);
+    m_contextButton->setAutoRaise(true);
+    m_contextButton->hide();
+    viewGroup->addButton(m_contextButton);
+    switchLayout->addWidget(m_contextButton);
+    toolbar->addWidget(viewSwitch);
     toolbar->addSeparator();
-    toolbar->addAction(tr("Find new"), this, [this]() {
-        const QList<QStringList> commands = plan(true);
-        if (!commands.isEmpty())
-            runPython(commands);
-    })->setToolTip(tr("Adds what is new in the library, searches the chosen sites for your most "
-                      "typical tags, makes the vectors and trains the model again"));
-    toolbar->addAction(tr("Learn again"), this, [this]() { runPython({{QStringLiteral("train")}}); })
-        ->setToolTip(tr("Trains the taste model on what you keep, like and turn down"));
-    QAction *refreshAction = toolbar->addAction(tr("Refresh"), this, [this]() { refresh(true); });
-    refreshAction->setShortcut(QKeySequence::Refresh);
-    refreshAction->setToolTip(tr("A new order of suggestions (F5)"));
-    toolbar->addSeparator();
+
     m_searchBox->setObjectName(QStringLiteral("searchBox"));
     m_searchBox->setPlaceholderText(tr("Describe a picture…"));
     m_searchBox->setToolTip(tr("Finds the pictures that fit a description, among your library and the suggestions. "
                                "CLIP understands English best: “a girl reading in the rain”. (Ctrl+F)"));
     m_searchBox->setClearButtonEnabled(true);
     m_searchBox->setMinimumWidth(260);
-    m_searchBox->setMaximumWidth(420);
+    m_searchBox->setMaximumWidth(560);
+    m_searchBox->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_searchAction = toolbar->addWidget(m_searchBox);
     m_searchAction->setVisible(Library::clipEnabled());
     // Clicking into the box starts reading descriptions already.
@@ -157,81 +184,87 @@ MainWindow::MainWindow(const QString &databasePath, QWidget *parent)
     });
     addAction(focusSearch);
 
-    // The board, and under it the pages.
+    auto *spacer = new QWidget(toolbar);
+    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    toolbar->addWidget(spacer);
+    toolbar->addAction(tr("Find new"), this, [this]() {
+        const QList<QStringList> commands = plan(true);
+        if (!commands.isEmpty())
+            runPython(commands);
+    })->setToolTip(tr("Adds what is new in the library, searches the chosen sites for your most "
+                      "typical tags, makes the vectors and trains the model again"));
+
+    // Refresh: a key and a menu entry, no button.
+    auto *refreshAction = new QAction(tr("Refresh"), this);
+    refreshAction->setObjectName(QStringLiteral("refreshAction"));
+    refreshAction->setShortcut(QKeySequence::Refresh);
+    refreshAction->setToolTip(tr("A new order of suggestions (F5)"));
+    connect(refreshAction, &QAction::triggered, this, [this]() { refresh(true); });
+    addAction(refreshAction);
+
+    m_endlessAction->setObjectName(QStringLiteral("endlessAction"));
+    m_endlessAction->setText(tr("Endless scrolling"));
+    m_endlessAction->setToolTip(tr("One long board that grows while scrolling, instead of pages"));
+    m_endlessAction->setCheckable(true);
+    m_endlessAction->setChecked(Library::endlessBoard());
+    connect(m_endlessAction, &QAction::toggled, this, [this](bool on) {
+        Library::setEndlessBoard(on);
+        showPage(0);
+    });
+    m_autoRefreshAction->setObjectName(QStringLiteral("autoRefreshAction"));
+    m_autoRefreshAction->setText(tr("Refresh by itself"));
+    m_autoRefreshAction->setToolTip(tr("At the end of the suggestions, a new order of them instead of stopping; "
+                                       "new ones are looked for when few are left"));
+    m_autoRefreshAction->setCheckable(true);
+    m_autoRefreshAction->setChecked(Library::autoRefresh());
+    connect(m_autoRefreshAction, &QAction::toggled, this, [this](bool on) {
+        Library::setAutoRefresh(on);
+        updatePager();
+    });
+
+    // The board, and under it one row: the pages, more, autoscroll.
     auto *central = new QWidget(this);
     auto *layout = new QVBoxLayout(central);
     layout->setContentsMargins(0, 8, 0, 0);
-    QFont titleFont = m_title->font();
-    titleFont.setPointSizeF(titleFont.pointSizeF() * 1.4);
-    titleFont.setBold(true);
-    m_title->setFont(titleFont);
-    // Descriptions, tags and sites' names are shown as they are.
-    m_title->setTextFormat(Qt::PlainText);
-    m_title->setContentsMargins(14, 0, 14, 0);
-    layout->addWidget(m_title);
     layout->addWidget(m_board, 1);
-    // The same controls as under B.LAIR_QT's gallery.
-    auto *pagerLayout = new QVBoxLayout(m_pager);
-    pagerLayout->setContentsMargins(14, 4, 14, 6);
-    pagerLayout->setSpacing(4);
+    auto *pagerLayout = new QHBoxLayout(m_pager);
+    pagerLayout->setContentsMargins(14, 2, 14, 4);
+    pagerLayout->setSpacing(2);
     m_pager->setObjectName(QStringLiteral("pager"));
-    auto *pagesRow = new QHBoxLayout();
     m_previousButton->setObjectName(QStringLiteral("previousPage"));
-    m_previousButton->setText(tr("◀ Previous"));
+    m_previousButton->setText(QStringLiteral("‹"));
+    m_previousButton->setAutoRaise(true);
     m_previousButton->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_PageUp));
     m_nextButton->setObjectName(QStringLiteral("nextPage"));
-    m_nextButton->setText(tr("Next ▶"));
+    m_nextButton->setText(QStringLiteral("›"));
+    m_nextButton->setAutoRaise(true);
     m_nextButton->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_PageDown));
-    m_pageSpin->setObjectName(QStringLiteral("pageSpin"));
-    m_pageSpin->setRange(1, 1);
-    // A typed number counts when Enter is pressed or the box is left, not
-    // at every digit.
-    m_pageSpin->setKeyboardTracking(false);
-    m_endlessCheck->setObjectName(QStringLiteral("endlessCheck"));
-    m_endlessCheck->setText(tr("Endless scrolling"));
-    m_endlessCheck->setToolTip(tr("One long board that grows while scrolling, instead of pages"));
-    m_loadMoreButton->setObjectName(QStringLiteral("loadMore"));
-    m_loadMoreButton->setText(tr("Load more"));
-    m_loadMoreButton->setToolTip(tr("The next page under the ones on the board"));
-    pagesRow->addWidget(m_previousButton);
-    pagesRow->addWidget(new QLabel(tr("Page:"), m_pager));
-    pagesRow->addWidget(m_pageSpin);
-    pagesRow->addWidget(m_pageCountLabel);
-    pagesRow->addWidget(m_nextButton);
-    pagesRow->addSpacing(16);
-    pagesRow->addWidget(m_endlessCheck);
-    pagesRow->addStretch(1);
-    pagesRow->addWidget(m_moreButton);
-    pagesRow->addWidget(m_loadMoreButton);
-    pagerLayout->addLayout(pagesRow);
+    m_pageNumbers->setObjectName(QStringLiteral("pageNumbers"));
+    auto *numbersLayout = new QHBoxLayout(m_pageNumbers);
+    numbersLayout->setContentsMargins(0, 0, 0, 0);
+    numbersLayout->setSpacing(2);
+    pagerLayout->addWidget(m_previousButton);
+    pagerLayout->addWidget(m_pageNumbers);
+    pagerLayout->addWidget(m_nextButton);
+    pagerLayout->addStretch(1);
+    pagerLayout->addWidget(m_moreButton);
+    pagerLayout->addSpacing(16);
 
-    auto *autoscrollRow = new QHBoxLayout();
     m_autoscrollCheck->setObjectName(QStringLiteral("autoscrollCheck"));
     m_autoscrollCheck->setText(tr("Autoscroll"));
     m_autoscrollCheck->setToolTip(tr("Scrolls the board by itself and loads the next page at its end"));
     m_autoscrollSpeed->setObjectName(QStringLiteral("autoscrollSpeed"));
     m_autoscrollSpeed->setRange(1, 30);
     m_autoscrollSpeed->setValue(6);
-    m_autoscrollSpeed->setFixedWidth(140);
-    autoscrollRow->addWidget(m_autoscrollCheck);
-    autoscrollRow->addWidget(new QLabel(tr("Speed:"), m_pager));
-    autoscrollRow->addWidget(m_autoscrollSpeed);
-    autoscrollRow->addStretch(1);
-    pagerLayout->addLayout(autoscrollRow);
+    m_autoscrollSpeed->setFixedWidth(110);
+    m_autoscrollSpeed->setToolTip(tr("Speed"));
+    pagerLayout->addWidget(m_autoscrollCheck);
+    pagerLayout->addWidget(m_autoscrollSpeed);
 
     m_autoscrollTimer->setInterval(kAutoscrollIntervalMs);
     connect(m_autoscrollTimer, &QTimer::timeout, this, &MainWindow::autoscrollTick);
-    connect(m_previousButton, &QPushButton::clicked, this, &MainWindow::previousPage);
-    connect(m_nextButton, &QPushButton::clicked, this, &MainWindow::nextPage);
-    connect(m_pageSpin, &QSpinBox::valueChanged, this, [this](int value) {
-        if (value - 1 != m_view.page)
-            showPage(value - 1);
-    });
-    connect(m_endlessCheck, &QCheckBox::toggled, this, [this](bool on) {
-        Library::setEndlessBoard(on);
-        showPage(0);
-    });
-    connect(m_loadMoreButton, &QPushButton::clicked, this, &MainWindow::loadMore);
+    connect(m_previousButton, &QToolButton::clicked, this, &MainWindow::previousPage);
+    connect(m_nextButton, &QToolButton::clicked, this, &MainWindow::nextPage);
     connect(m_autoscrollCheck, &QCheckBox::toggled, this, [this](bool on) {
         if (on)
             m_autoscrollTimer->start();
@@ -264,15 +297,29 @@ MainWindow::MainWindow(const QString &databasePath, QWidget *parent)
     layout->addWidget(m_pager);
     setCentralWidget(central);
 
-    auto *logDock = new QDockWidget(tr("ML log"), this);
-    logDock->setObjectName(QStringLiteral("mlLogDock"));
+    // The ML log: closed, and counted in the status bar when Python speaks.
+    m_logDock->setWindowTitle(tr("ML log"));
+    m_logDock->setObjectName(QStringLiteral("mlLogDock"));
     m_log->setReadOnly(true);
     m_log->setMaximumBlockCount(2000);
-    logDock->setWidget(m_log);
-    addDockWidget(Qt::BottomDockWidgetArea, logDock);
-    logDock->hide();
-    toolbar->addSeparator();
-    toolbar->addAction(logDock->toggleViewAction());
+    m_logDock->setWidget(m_log);
+    addDockWidget(Qt::BottomDockWidgetArea, m_logDock);
+    m_logDock->hide();
+    connect(m_logDock, &QDockWidget::visibilityChanged, this, [this](bool visible) {
+        if (visible) {
+            m_unreadLog = 0;
+            m_logAlert = false;
+        }
+        updateLogButton();
+    });
+    m_logButton->setObjectName(QStringLiteral("logButton"));
+    m_logButton->setAutoRaise(true);
+    m_logButton->setToolTip(tr("Opens the ML log"));
+    m_logButton->hide();
+    connect(m_logButton, &QToolButton::clicked, this, [this]() {
+        m_logDock->show();
+        m_logDock->raise();
+    });
 
     // "Undo" in the status bar for a while after "not for me".
     m_undoButton->setObjectName(QStringLiteral("undoButton"));
@@ -280,15 +327,18 @@ MainWindow::MainWindow(const QString &databasePath, QWidget *parent)
     m_undoButton->setShortcut(QKeySequence::Undo);
     m_undoButton->hide();
     statusBar()->addPermanentWidget(m_undoButton);
+    statusBar()->addPermanentWidget(m_logButton);
     connect(m_undoButton, &QToolButton::clicked, this, &MainWindow::undo);
     m_undoTimer->setSingleShot(true);
     m_undoTimer->setInterval(kUndoMs);
     connect(m_undoTimer, &QTimer::timeout, m_undoButton, &QWidget::hide);
 
+    // The model learns in a quiet moment after the user has said something.
+    m_trainTimer->setSingleShot(true);
+    m_trainTimer->setInterval(kTrainWhenIdleMs);
+    connect(m_trainTimer, &QTimer::timeout, this, &MainWindow::trainInBackground);
+
     // The primary menu, at the end of the bar as in GNOME's apps.
-    auto *spacer = new QWidget(toolbar);
-    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    toolbar->addWidget(spacer);
     auto *menuButton = new QToolButton(toolbar);
     buildMenu(menuButton);
     toolbar->addWidget(menuButton);
@@ -347,6 +397,10 @@ MainWindow::MainWindow(const QString &databasePath, QWidget *parent)
         return;
     }
     m_blacklist = Ranker::loadBlacklist(Library::ownBlacklist());
+    // Verdicts of an earlier session the model has not learned yet.
+    m_untrained = m_store.verdictsSinceTraining();
+    if (m_untrained > 0)
+        m_trainTimer->start();
     showFeed();
     // Once the window is up: the library for the first time, or what
     // changed in it since.
@@ -373,6 +427,15 @@ void MainWindow::buildMenu(QToolButton *button)
         statusBar()->showMessage(tr("Saving into %1").arg(QDir::toNativeSeparators(Library::saveFolder())));
     });
     saveToBlairqt->setCheckable(true);
+    menu->addSeparator();
+    // What left the bar: Refresh, the ML log; and how the board goes on.
+    if (QAction *refreshAction = findChild<QAction *>(QStringLiteral("refreshAction")))
+        menu->addAction(refreshAction);
+    menu->addAction(m_endlessAction);
+    menu->addAction(m_autoRefreshAction);
+    QAction *showLog = m_logDock->toggleViewAction();
+    showLog->setText(tr("ML log"));
+    menu->addAction(showLog);
     menu->addSeparator();
 
     QMenu *themes = menu->addMenu(tr("Theme"));
@@ -407,6 +470,7 @@ void MainWindow::buildMenu(QToolButton *button)
 
     menu->addSeparator();
     menu->addAction(tr("About HOARD"), this, &MainWindow::showAbout);
+    menu->setToolTipsVisible(true);
     connect(menu, &QMenu::aboutToShow, this, [saveToBlairqt, themeGroup, languageGroup]() {
         const bool hasBlairqt = QFileInfo(Library::blairqtDatabase()).isFile();
         saveToBlairqt->setEnabled(hasBlairqt);
@@ -449,7 +513,7 @@ void MainWindow::firstStart()
         commands.append({QStringLiteral("embed")});
     // Suggestions that are copies of what B.LAIR_QT saved since.
     commands.append({QStringLiteral("mark-copies")});
-    runPython(commands, false);
+    runPython(commands);
 }
 
 QList<QStringList> MainWindow::plan(bool fetchCandidates)
@@ -656,19 +720,12 @@ void MainWindow::display(const View &view, bool remember)
     QVector<int> items;
     switch (view.mode) {
     case Mode::Feed: {
-        Ranker::FeedInput input;
-        input.pins = &pins;
-        input.vectors = &m_store.vectors();
-        input.duplicates = Library::clipEnabled() ? &m_store.clipVectors() : nullptr;
-        input.taste = &m_store.taste();
-        input.interests = &m_store.interests();
-        input.seed = m_feedSeed;
-        input.blacklist = m_blacklist;
-        const QVector<Ranker::FeedItem> feed = Ranker::feed(input);
-        for (const Ranker::FeedItem &item : feed)
-            items.append(item.pin);
-        m_title->setText(tr("For you"));
-        m_emptyText = tr("Nothing to show yet.\n\nClick “Find new” to look for pictures like the ones in your library.");
+        int resting = 0;
+        items = feedItems(&resting);
+        m_emptyText = resting > 0
+            ? tr("You have seen all the suggestions there are for now; they rest for ten days or so.\n\n"
+                 "“Find new” looks for more.")
+            : tr("Nothing to show yet.\n\nClick “Find new” to look for pictures like the ones in your library.");
         break;
     }
     case Mode::Library:
@@ -676,7 +733,6 @@ void MainWindow::display(const View &view, bool remember)
             if (pins.at(i).isLibrary())
                 items.append(i);
         }
-        m_title->setText(tr("Library"));
         m_emptyText = tr("The library is empty.\n\nHOARD takes pictures from B.LAIR_QT's library and the "
                          "folders you choose in ☰ → Library.");
         break;
@@ -685,7 +741,6 @@ void MainWindow::display(const View &view, bool remember)
             if (pins.at(i).verdict > 0)
                 items.append(i);
         }
-        m_title->setText(tr("Liked"));
         m_emptyText = tr("Nothing liked yet. Point at a picture and click ♥ (or press L).");
         break;
     case Mode::Similar: {
@@ -707,7 +762,6 @@ void MainWindow::display(const View &view, bool remember)
         const QVector<int> broader = Ranker::explore(pins, view.pin, near, Ranker::genericTags(pins), m_blacklist,
                                                      int(near.size() / (kExploreEvery - 1)), view.seed);
         items += Ranker::interleave(near, broader, kExploreEvery);
-        m_title->setText(tr("Like: %1").arg(describe(pin)));
         break;
     }
     case Mode::Search: {
@@ -717,7 +771,6 @@ void MainWindow::display(const View &view, bool remember)
             if (index >= 0 && pins.at(index).verdict >= 0 && !pins.at(index).isCopy() && !Ranker::isBlacklisted(pins.at(index), m_blacklist))
                 items.append(index);
         }
-        m_title->setText(tr("“%1”").arg(view.query));
         m_emptyText = tr("No picture has a vector yet - “Find new” makes them.");
         break;
     }
@@ -740,13 +793,103 @@ void MainWindow::display(const View &view, bool remember)
         std::stable_sort(scored.begin(), scored.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
         for (const auto &entry : scored)
             items.append(entry.second);
-        m_title->setText(tr("Tag: %1").arg(view.query));
         m_emptyText = tr("Nothing here has this tag yet. “Look on the sites” searches for it.");
         break;
     }
     }
     m_allItems = items;
+    updateViewSwitch();
     showPage(view.page);
+}
+
+QVector<int> MainWindow::feedItems(int *resting) const
+{
+    // Shown before this draw began, and not long ago: resting.
+    const QVector<Pin> &pins = m_store.pins();
+    const QDateTime since = QDateTime::currentDateTimeUtc().addSecs(-kRestSeconds);
+    QSet<qint64> rest;
+    for (const Pin &pin : pins) {
+        if (pin.restKey.isEmpty() || pin.verdict != 0 || pin.isCopy() || Ranker::isBlacklisted(pin, m_blacklist))
+            continue;
+        const auto shown = m_store.shown().constFind(pin.restKey);
+        if (shown != m_store.shown().constEnd() && *shown < m_drawStartedAt && *shown > since)
+            rest.insert(pin.id);
+    }
+    Ranker::FeedInput input;
+    input.pins = &pins;
+    input.vectors = &m_store.vectors();
+    input.duplicates = Library::clipEnabled() ? &m_store.clipVectors() : nullptr;
+    input.taste = &m_store.taste();
+    input.interests = &m_store.interests();
+    input.seed = m_feedSeed;
+    input.blacklist = m_blacklist;
+    input.resting = &rest;
+    QVector<int> items;
+    for (const Ranker::FeedItem &item : Ranker::feed(input))
+        items.append(item.pin);
+    if (resting)
+        *resting = int(rest.size());
+    return items;
+}
+
+void MainWindow::startDraw()
+{
+    m_feedSeed = QRandomGenerator::global()->generate();
+    // After everything noted so far, even within the same millisecond.
+    QDateTime now = QDateTime::currentDateTimeUtc();
+    if (m_lastShownAt.isValid() && now <= m_lastShownAt)
+        now = m_lastShownAt.addMSecs(1);
+    m_drawStartedAt = now;
+}
+
+void MainWindow::noteShown(int from, int end)
+{
+    if (m_view.mode != Mode::Feed)
+        return;
+    QStringList addresses;
+    for (int i = std::max(0, from); i < end && i < m_allItems.size(); ++i) {
+        const Pin &pin = m_store.pins().at(m_allItems.at(i));
+        if (!pin.isLibrary() && pin.verdict == 0 && !pin.restKey.isEmpty())
+            addresses.append(pin.restKey);
+    }
+    if (addresses.isEmpty())
+        return;
+    // Within the current draw: after the moment it began.
+    QDateTime at = QDateTime::currentDateTimeUtc();
+    if (at <= m_drawStartedAt)
+        at = m_drawStartedAt.addMSecs(1);
+    m_lastShownAt = at;
+    m_store.markShown(addresses, at);
+}
+
+void MainWindow::updateViewSwitch()
+{
+    const int index = m_view.mode == Mode::Feed ? 0 : m_view.mode == Mode::Library ? 1 : m_view.mode == Mode::Liked ? 2 : -1;
+    QString context;
+    switch (m_view.mode) {
+    case Mode::Similar:
+        context = tr("Like: %1").arg(describe(m_store.pins().at(m_view.pin)));
+        break;
+    case Mode::Search:
+        context = tr("“%1”").arg(m_view.query);
+        break;
+    case Mode::Tag:
+        context = tr("Tag: %1").arg(m_view.query);
+        break;
+    default:
+        break;
+    }
+    if (index >= 0) {
+        m_viewButtons[index]->setChecked(true);
+    } else {
+        // Descriptions, tags and sites' names as they are: "&" would mark a
+        // letter.
+        QString shown = m_contextButton->fontMetrics().elidedText(context, Qt::ElideRight, 320);
+        m_contextButton->setText(shown.replace(QLatin1Char('&'), QLatin1String("&&")));
+        m_contextButton->setToolTip(context);
+        m_contextButton->setChecked(true);
+    }
+    m_contextButton->setVisible(index < 0);
 }
 
 void MainWindow::showPage(int page)
@@ -768,63 +911,151 @@ void MainWindow::showRange(int from, int end)
     m_from = std::clamp(from, 0, total);
     m_shown = std::clamp(end, m_from, total);
     m_board->setItems(&m_store.pins(), m_allItems.mid(m_from, m_shown - m_from), m_emptyText);
+    noteShown(m_from, m_shown);
     updatePager();
 }
 
 void MainWindow::loadMore()
 {
-    if (m_shown >= m_allItems.size())
+    if (m_shown >= m_allItems.size()) {
+        // The endless board's end: with "refresh by itself", a new draw.
+        if (Library::endlessBoard())
+            continueFeed();
         return;
+    }
     const int more = std::min(kPageSize, int(m_allItems.size()) - m_shown);
     m_board->appendItems(m_allItems.mid(m_shown, more));
+    noteShown(m_shown, m_shown + more);
     m_shown += more;
     // The page last loaded is the page the board is on.
     m_view.page = (m_shown - 1) / kPageSize;
     updatePager();
 }
 
+bool MainWindow::continueFeed()
+{
+    if (m_view.mode != Mode::Feed || !Library::autoRefresh())
+        return false;
+    startDraw();
+    int resting = 0;
+    const QVector<int> fresh = feedItems(&resting);
+    // Fewer than two pages left: more from the sites, quietly.
+    if (fresh.size() < 2 * kPageSize)
+        findInBackground();
+    if (fresh.isEmpty()) {
+        updatePager();
+        statusBar()->showMessage(tr("You have seen all the suggestions there are for now - looking for new ones…"), 5000);
+        return false;
+    }
+    if (Library::endlessBoard()) {
+        // Under what is on the board, which stays.
+        m_allItems = m_allItems.mid(0, m_shown) + fresh;
+        loadMore();
+    } else {
+        m_allItems = fresh;
+        showPage(0);
+    }
+    statusBar()->showMessage(tr("A new order of the suggestions, without the ones you have seen"), 4000);
+    return true;
+}
+
+void MainWindow::findInBackground()
+{
+    // Nothing to ask the user about, and not twice at a time.
+    if (Library::setup().isEmpty() || Library::suggestFrom().isEmpty() || pythonBusy())
+        return;
+    for (const QStringList &arguments : plan(true))
+        runJob({arguments, {}, true});
+}
+
 void MainWindow::updatePager()
 {
     const bool endless = Library::endlessBoard();
-    const int count = pageCount();
     const bool atEnd = m_shown >= m_allItems.size();
-
-    // Set without signals: the settings or a test may have changed them.
+    const bool feedGoesOn = m_view.mode == Mode::Feed && Library::autoRefresh();
     {
-        const QSignalBlocker blockSpin(m_pageSpin);
-        const QSignalBlocker blockEndless(m_endlessCheck);
-        m_pageSpin->setRange(1, count);
-        m_pageSpin->setValue(std::min(m_view.page + 1, count));
-        m_endlessCheck->setChecked(endless);
+        // Set without signals: the settings or a test may have changed them.
+        const QSignalBlocker blockEndless(m_endlessAction);
+        const QSignalBlocker blockAutoRefresh(m_autoRefreshAction);
+        m_endlessAction->setChecked(endless);
+        m_autoRefreshAction->setChecked(Library::autoRefresh());
     }
-    m_pageCountLabel->setText(tr("of %1").arg(count));
-    m_loadMoreButton->setEnabled(!atEnd);
+    // The endless board has no pages to show, nor has a view of one page -
+    // unless the feed goes on after it.
+    const bool paged = !endless && (pageCount() > 1 || (feedGoesOn && !m_allItems.isEmpty()));
+    m_previousButton->setVisible(paged);
+    m_nextButton->setVisible(paged);
+    m_pageNumbers->setVisible(paged);
+    updatePageNumbers();
     updatePageControlsEnabled();
 
     // At the end of the suggestions, or of what fits a description: more,
-    // from the sites.
+    // from the sites - unless the feed goes on by itself.
     m_moreButton->setText(m_view.mode == Mode::Feed ? tr("Find more") : tr("Look on the sites"));
     m_moreButton->setToolTip(m_view.mode == Mode::Search
         ? tr("Searches the chosen sites for the tags closest to the description and adds what fits")
         : m_view.mode == Mode::Tag ? tr("Searches the chosen sites for this tag")
                                    : tr("The end of the suggestions: look for new ones on the chosen sites"));
     m_moreButton->setVisible((m_view.mode == Mode::Feed || m_view.mode == Mode::Search || m_view.mode == Mode::Tag)
-                             && atEnd);
+                             && atEnd && !(feedGoesOn && !m_allItems.isEmpty()));
+}
+
+void MainWindow::updatePageNumbers()
+{
+    // ‹ 1 2 3 4 5 … 12 ›: the first and the last, and two either side of
+    // the current one.
+    const int count = pageCount();
+    QVector<int> pages;
+    for (int page = 0; page < count; ++page) {
+        if (page == 0 || page == count - 1 || std::abs(page - m_view.page) <= 2)
+            pages.append(page);
+    }
+    QLayout *row = m_pageNumbers->layout();
+    // Later: the button clicked may be among them, in the middle of its click.
+    while (QLayoutItem *item = row->takeAt(0)) {
+        if (QWidget *widget = item->widget()) {
+            widget->hide();
+            widget->deleteLater();
+        }
+        delete item;
+    }
+    int previous = -1;
+    for (const int page : std::as_const(pages)) {
+        if (previous >= 0 && page > previous + 1) {
+            auto *gap = new QLabel(QStringLiteral("…"), m_pageNumbers);
+            gap->setEnabled(false);
+            row->addWidget(gap);
+        }
+        auto *button = new QToolButton(m_pageNumbers);
+        button->setObjectName(QStringLiteral("pageButton"));
+        button->setText(QString::number(page + 1));
+        button->setAutoRaise(true);
+        button->setCheckable(true);
+        button->setChecked(page == m_view.page);
+        if (page == m_view.page) {
+            QFont bold = button->font();
+            bold.setBold(true);
+            button->setFont(bold);
+        }
+        connect(button, &QToolButton::clicked, this, [this, page]() { showPage(page); });
+        row->addWidget(button);
+        previous = page;
+    }
 }
 
 void MainWindow::updatePageControlsEnabled()
 {
-    // The endless board and autoscroll keep appending pages to one board, so
-    // a page number would describe nothing the user can see.
+    // Autoscroll keeps appending pages to one board, so a page number would
+    // describe nothing the user can see.
     const bool appending = Library::endlessBoard() || m_autoscrollCheck->isChecked();
-    const int count = pageCount();
-    m_pageSpin->setEnabled(!appending && count > 1);
+    const bool feedGoesOn = m_view.mode == Mode::Feed && Library::autoRefresh() && !m_allItems.isEmpty();
+    m_pageNumbers->setEnabled(!appending && pageCount() > 1);
     m_previousButton->setEnabled(!appending && m_from > 0);
-    m_nextButton->setEnabled(!appending && m_shown < m_allItems.size());
-    const QString hint = appending ? tr("Pages are inactive while endless scrolling or autoscroll is on.") : QString();
-    m_pageSpin->setToolTip(hint.isEmpty() ? tr("Page %1 of %2").arg(m_view.page + 1).arg(count) : hint);
-    m_previousButton->setToolTip(hint);
-    m_nextButton->setToolTip(hint);
+    m_nextButton->setEnabled(!appending && (m_shown < m_allItems.size() || feedGoesOn));
+    const QString hint = appending ? tr("Pages are inactive while autoscroll is on.") : QString();
+    m_pageNumbers->setToolTip(hint.isEmpty() ? tr("Page %1 of %2").arg(m_view.page + 1).arg(pageCount()) : hint);
+    m_previousButton->setToolTip(hint.isEmpty() ? tr("Previous page (Ctrl+Page Up)") : hint);
+    m_nextButton->setToolTip(hint.isEmpty() ? tr("Next page (Ctrl+Page Down)") : hint);
 }
 
 void MainWindow::autoscrollTick()
@@ -833,6 +1064,9 @@ void MainWindow::autoscrollTick()
     // At the end (or nothing to scroll yet): the next page, hands-free.
     if (bar->maximum() <= 0 || bar->value() >= bar->maximum()) {
         if (m_shown >= m_allItems.size()) {
+            // The feed may go on by itself; else the end of the board.
+            if (continueFeed())
+                return;
             m_autoscrollCheck->setChecked(false);
             statusBar()->showMessage(tr("The end of the board - autoscroll stopped."));
             return;
@@ -883,6 +1117,8 @@ void MainWindow::nextPage()
         loadMore();
     else if (m_shown < m_allItems.size())
         showPage(m_view.page + 1);
+    else
+        continueFeed();
 }
 
 void MainWindow::previousPage()
@@ -966,7 +1202,7 @@ bool MainWindow::startDescriber()
     m_describer->setProcessEnvironment(pythonEnvironment());
     connect(m_describer, &QProcess::readyReadStandardOutput, this, &MainWindow::readDescriber);
     connect(m_describer, &QProcess::readyReadStandardError, this, [this]() {
-        m_log->appendPlainText(QString::fromUtf8(m_describer->readAllStandardError()).trimmed());
+        log(QString::fromUtf8(m_describer->readAllStandardError()).trimmed());
     });
     connect(m_describer, &QProcess::finished, this, [this]() {
         if (!m_describing.isEmpty())
@@ -979,10 +1215,10 @@ bool MainWindow::startDescriber()
     const QStringList python = Library::pythonCommand();
     const QStringList arguments = python.mid(1)
         + QStringList{QStringLiteral("-m"), QStringLiteral("hoard_ml"), QStringLiteral("describe"), QStringLiteral("--serve")};
-    m_log->appendPlainText(QStringLiteral("$ ") + (QStringList{python.first()} + arguments).join(QLatin1Char(' ')));
+    log(QStringLiteral("$ ") + (QStringList{python.first()} + arguments).join(QLatin1Char(' ')), false);
     m_describer->start(python.first(), arguments);
     if (!m_describer->waitForStarted(5000)) {
-        m_log->appendPlainText(tr("python3 could not be started: %1").arg(m_describer->errorString()));
+        log(tr("python3 could not be started: %1").arg(m_describer->errorString()));
         m_describer->deleteLater();
         m_describer = nullptr;
         return false;
@@ -1007,7 +1243,7 @@ void MainWindow::readDescriber()
                 showDescription(text, vector);
         } else if (line.startsWith(QLatin1String("error: ")) && !m_describing.isEmpty()) {
             m_describing.removeFirst();
-            m_log->appendPlainText(line);
+            log(line);
             statusBar()->showMessage(tr("Could not read the description - details in the ML log."), 5000);
         }
     }
@@ -1071,7 +1307,7 @@ void MainWindow::refresh(bool newDraw)
     // Refresh draws the feed anew; working the view out again after Python
     // has run keeps the draw, so the board does not reshuffle by itself.
     if (newDraw)
-        m_feedSeed = QRandomGenerator::global()->generate();
+        startDraw();
     const QVector<qint64> before = itemIds();
     const int from = m_from;
     const int end = m_shown;
@@ -1186,11 +1422,39 @@ void MainWindow::judge(int pinIndex, int verdict)
     if (verdict < 0) {
         m_undoId = m_store.pins().at(pinIndex).id;
         m_undoVerdict = before;
-        offerUndo(tr("Hidden. The model learns it at “Learn again”."));
+        offerUndo(tr("Hidden."));
     } else {
-        statusBar()->showMessage(verdict > 0 ? tr("Liked. The model learns it at “Learn again”.")
-                                             : tr("Taken back."));
+        statusBar()->showMessage(verdict > 0 ? tr("Liked.") : tr("Taken back."), 4000);
     }
+    // The model learns it by itself: after a few more, or in a quiet moment.
+    if (verdict != 0 && ++m_untrained >= kTrainAfterVerdicts)
+        trainInBackground();
+    else if (m_untrained > 0)
+        m_trainTimer->start();
+}
+
+void MainWindow::trainInBackground()
+{
+    if (m_untrained <= 0)
+        return;
+    // Not in the middle of something else: a while after it.
+    if (pythonBusy()) {
+        m_trainTimer->start();
+        return;
+    }
+    m_trainTimer->stop();
+    const int learned = m_untrained;
+    m_untrained = 0;
+    statusBar()->showMessage(tr("Learning your taste in the background…"), 4000);
+    runJob({{QStringLiteral("train")}, [this, learned](bool ok, const QString &) {
+                if (ok) {
+                    statusBar()->showMessage(tr("The model has learned %n new verdict(s); the next draw uses them.",
+                                                nullptr, learned), 5000);
+                } else {
+                    m_untrained += learned;
+                    statusBar()->showMessage(tr("Learning failed - details in the ML log."), 5000);
+                }
+            }, true});
 }
 
 void MainWindow::offerUndo(const QString &message)
@@ -1359,18 +1623,35 @@ void MainWindow::openMenu(int pinIndex, const QPoint &globalPos)
     menu.exec(globalPos);
 }
 
-void MainWindow::runPython(const QList<QStringList> &commands, bool showLog)
+void MainWindow::runPython(const QList<QStringList> &commands)
 {
     if (pythonHook) {
         pythonHook(commands);
         return;
     }
-    if (showLog) {
-        if (QDockWidget *dock = findChild<QDockWidget *>(QStringLiteral("mlLogDock")))
-            dock->show();
-    }
     for (const QStringList &arguments : commands)
         runJob({arguments, {}});
+}
+
+void MainWindow::log(const QString &text, bool fromPython)
+{
+    if (text.isEmpty())
+        return;
+    m_log->appendPlainText(text);
+    if (fromPython && !m_logDock->isVisible()) {
+        m_unreadLog += int(text.count(QLatin1Char('\n'))) + 1;
+        updateLogButton();
+    }
+}
+
+void MainWindow::updateLogButton()
+{
+    const bool show = (m_unreadLog > 0 || m_logAlert) && !m_logDock->isVisible();
+    m_logButton->setVisible(show);
+    if (!show)
+        return;
+    const QString text = tr("Python: %n new message(s)", nullptr, std::max(1, m_unreadLog));
+    m_logButton->setText(m_logAlert ? QStringLiteral("⚠ ") + text : text);
 }
 
 MainWindow::Lane MainWindow::laneFor(const QStringList &arguments)
@@ -1442,9 +1723,8 @@ QProcessEnvironment MainWindow::pythonEnvironment() const
 void MainWindow::couldNotStart(int laneIndex, const Job &job)
 {
     PythonLane &lane = m_lanes[laneIndex];
-    m_log->appendPlainText(tr("python3 could not be started: %1").arg(lane.process->errorString()));
-    if (QDockWidget *dock = findChild<QDockWidget *>(QStringLiteral("mlLogDock")))
-        dock->show();
+    m_logAlert = true;
+    log(tr("python3 could not be started: %1").arg(lane.process->errorString()));
     lane.process->deleteLater();
     lane.process = nullptr;
     // Nor will what waits behind it.
@@ -1477,8 +1757,15 @@ void MainWindow::runNext(int laneIndex)
         return;
     }
     const Job job = lane.queue.takeFirst();
-    if (!keepsTheView(job.arguments))
+    // Done in the background, it leaves the board as it is.
+    const bool quiet = keepsTheView(job.arguments) || job.keepView;
+    if (!quiet)
         lane.refreshAfter = true;
+    // Whatever trains learns what was said so far.
+    if (job.arguments.value(0) == QLatin1String("train")) {
+        m_untrained = 0;
+        m_trainTimer->stop();
+    }
     lane.output.clear();
     lane.decoder.resetState();
     QProcess *process = new QProcess(this);
@@ -1489,7 +1776,7 @@ void MainWindow::runNext(int laneIndex)
     connect(process, &QProcess::readyRead, this, [this, process, laneIndex]() {
         const QString text = m_lanes[laneIndex].decoder.decode(process->readAll());
         m_lanes[laneIndex].output += text;
-        m_log->appendPlainText(text.trimmed());
+        log(text.trimmed());
     });
     // A process that did not start does not finish either. Queued: this may
     // come from within start().
@@ -1507,18 +1794,18 @@ void MainWindow::runNext(int laneIndex)
             job.done(ok, done.output);
         } else if (!ok) {
             statusBar()->showMessage(tr("“%1” failed - details in the ML log.").arg(command));
-        } else if (done.queue.isEmpty() && !pythonBusy()) {
+        } else if (done.queue.isEmpty() && !pythonBusy() && !job.keepView) {
             statusBar()->showMessage(tr("Done."), 4000);
         }
         if (!ok) {
-            if (QDockWidget *dock = findChild<QDockWidget *>(QStringLiteral("mlLogDock")))
-                dock->show();
+            m_logAlert = true;
+            updateLogButton();
             // A failed step stops the steps behind it; saves and copies do
             // not, nor the optional ones: without PyTorch "embed" fails, and
             // "train" still has the tags; without Danbooru "learn-tags"
             // fails, and "fetch" still has the sites.
             const bool optional = command == QLatin1String("embed") || command == QLatin1String("learn-tags");
-            if (!keepsTheView(job.arguments) && !optional) {
+            if (!keepsTheView(job.arguments) && !job.keepView && !optional) {
                 done.queue.erase(std::remove_if(done.queue.begin(), done.queue.end(),
                                                 [](const Job &waiting) { return !keepsTheView(waiting.arguments); }),
                                  done.queue.end());
@@ -1531,8 +1818,8 @@ void MainWindow::runNext(int laneIndex)
     const QStringList python = Library::pythonCommand();
     const QStringList arguments = python.mid(1) + QStringList{QStringLiteral("-m"), QStringLiteral("hoard_ml")}
         + job.arguments;
-    m_log->appendPlainText(QStringLiteral("$ ") + (QStringList{python.first()} + arguments).join(QLatin1Char(' ')));
-    if (!keepsTheView(job.arguments))
+    log(QStringLiteral("$ ") + (QStringList{python.first()} + arguments).join(QLatin1Char(' ')), false);
+    if (!quiet)
         statusBar()->showMessage(tr("Python: %1…").arg(job.arguments.value(0)));
     process->start(python.first(), arguments);
 }

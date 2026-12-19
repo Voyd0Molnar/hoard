@@ -10,7 +10,9 @@ to copy), so that a save does not wait for a fetch of minutes.
 
 The first start imports the library and trains. After that **Find new**
 runs import, learn-tags, fetch (embed, with the add-on) and train in a row;
-**Learn again** only trains. The same by hand, from `ml/`:
+between them the window trains by itself after ten new verdicts or a
+couple of quiet minutes, leaving the board as it is. The same by hand,
+from `ml/`:
 
 ```bash
 python3 -m hoard_ml import-library     # B.LAIR_QT's library, read only

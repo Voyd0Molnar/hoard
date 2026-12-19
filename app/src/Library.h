@@ -149,6 +149,10 @@ void answerSupport(SupportAnswer answer, const QDateTime &now = QDateTime::curre
 // The board as one long list that grows while scrolling, instead of pages.
 bool endlessBoard();
 void setEndlessBoard(bool on);
+// At the end of the suggestions, a new draw of them instead of stopping -
+// and new ones looked for when few are left: browsing without end.
+bool autoRefresh();
+void setAutoRefresh(bool on);
 
 // The look: "" the system's, "blairqt" whatever B.LAIR_QT uses, or the name
 // of one of B.LAIR_QT's themes.

@@ -39,6 +39,7 @@ const QString kLanguageKey = QStringLiteral("language");
 const QString kBlacklistKey = QStringLiteral("blacklist/tags");
 const QString kClipKey = QStringLiteral("clip/enabled");
 const QString kEndlessKey = QStringLiteral("board/endless");
+const QString kAutoRefreshKey = QStringLiteral("board/autoRefresh");
 const QString kStartsKey = QStringLiteral("support/starts");
 const QString kAskAtKey = QStringLiteral("support/askAt");
 const QString kAskedAtKey = QStringLiteral("support/askedAt");
@@ -645,6 +646,16 @@ bool endlessBoard()
 void setEndlessBoard(bool on)
 {
     store(kEndlessKey, on);
+}
+
+bool autoRefresh()
+{
+    return settings().value(kAutoRefreshKey, false).toBool();
+}
+
+void setAutoRefresh(bool on)
+{
+    store(kAutoRefreshKey, on);
 }
 
 // --- theme -------------------------------------------------------------------

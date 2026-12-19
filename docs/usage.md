@@ -2,28 +2,43 @@
 
 # Using HOARD
 
-Point at a picture and its buttons show: **♥** like (again: unlike),
-**✕** hide (with **Undo** in the status bar for a few seconds), **⤓** save
-to the library, **⧉** copy in full size - a suggestion's original is
-fetched first. The keys do the same for the picture under the mouse: `L`,
-`X`, `S`, `Ctrl+C`; `Ctrl+Z` undoes. A click anywhere else on the picture
-shows similar ones. The right-click menu also copies the post's link or the
-file's path, opens either, and can leave a picture's folder out of the
-library.
+The **♥** in a picture's corner likes it (again: unlikes). Point at the
+picture and the other buttons show: **✕** hide (with **Undo** in the
+status bar for a few seconds), **⤓** save to the library, **⧉** copy in
+full size - a suggestion's original is fetched first. The keys do the same
+for the picture under the mouse: `L`, `X`, `S`, `Ctrl+C`; `Ctrl+Z` undoes.
+A click anywhere else on the picture shows similar ones. The right-click
+menu also copies the post's link or the file's path, opens either, and can
+leave a picture's folder out of the library.
+
+The row on top switches between **For you**, **Library** and **Liked**; a
+tag, a description or "more like this" shows there as the view of the
+moment. HOARD learns from what you like and hide by itself, in the
+background: after ten new verdicts, or a couple of minutes after the last.
 
 ## Pages
 
-The board shows 50 pictures a page, moved through as in B.LAIR_QT: under it
-**◀ Previous**, the page box, **Next ▶** (also `Ctrl+PgUp` / `Ctrl+PgDn`),
-and **Load more**, which puts the next page under the ones on the board.
-**Endless scrolling**, next to them, makes it one long board that loads the
-next 50 as you near its end, the cards already there staying where they
-are. **Autoscroll** moves the board by itself at the speed chosen beside
-it, loads the next page at the end and stops at the last. While either of
-the two is on, the page buttons are off. At the end of the suggestions
-**Find more** looks for new ones. Saving or copying
+The board shows 50 pictures a page. Under it one row of numbers -
+**‹ 1 2 3 … 12 ›**, also `Ctrl+PgUp` / `Ctrl+PgDn` - and **Autoscroll**,
+which moves the board by itself at the speed beside it, loads the next
+page at the end and stops at the last; while it is on, the pages are off.
+**Endless scrolling** (☰) makes it one long board that loads the next 50 as
+you near its end, the cards already there staying where they are. At the
+end of the suggestions **Find more** looks for new ones. Saving or copying
 leaves the board as it is - a saved picture stays in its place, marked
-"yours" - until **Refresh** (`F5`) or another view works it out again.
+"yours" - until **Refresh** (`F5`, also in ☰) or another view works it out
+again.
+
+A suggestion you have seen and passed over - not liked, saved or hidden -
+rests for ten days or so: a new order (Refresh, the next start) leaves it
+out, and the same picture from another site too. It is not a verdict; it
+comes back after, if it still fits. **Refresh by itself** (☰) turns the
+end of the board - its last page, or the end of endless scrolling - into a
+new order of what you have not seen yet, and looks for new suggestions in
+the background when few are left: browsing without end.
+
+The **ML log** (☰) shows what Python says; the status bar counts its new
+messages ("Python: 3 new messages"), and a click there opens it.
 
 ## The CLIP add-on
 

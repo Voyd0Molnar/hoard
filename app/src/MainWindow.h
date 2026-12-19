@@ -12,8 +12,8 @@
 #include "PinStore.h"
 #include "Ranker.h"
 
+#include <QDateTime>
 #include <QHash>
-
 #include <QList>
 #include <QMainWindow>
 #include <QProcessEnvironment>
@@ -25,6 +25,7 @@
 #include <functional>
 
 class QAction;
+class QDockWidget;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
@@ -32,7 +33,6 @@ class QProcess;
 class QCheckBox;
 class QPushButton;
 class QSlider;
-class QSpinBox;
 class QTimer;
 class QToolButton;
 
@@ -86,11 +86,28 @@ public:
     bool copyFile(const QString &path, const QString &address);
 
     // A command of the Python half and what to do with its output.
+    // keepView: done in the background, it leaves the board as it is (a
+    // reload, not the view worked out again) and says nothing while it runs.
     struct Job {
         QStringList arguments;
         std::function<void(bool ok, const QString &output)> done;
+        bool keepView = false;
     };
     void runJob(const Job &job);
+
+    // The model learns by itself: after this many new verdicts, or when the
+    // window has been left alone this long with some.
+    static constexpr int kTrainAfterVerdicts = 10;
+    static constexpr int kTrainWhenIdleMs = 2 * 60 * 1000;
+    // A suggestion shown and passed over rests this long: ten and a half days.
+    static constexpr qint64 kRestSeconds = 252 * 3600;
+    int untrainedVerdicts() const { return m_untrained; }
+    // Trains in the background now, if Python is free; else a bit later.
+    void trainInBackground();
+    // Lines from Python the user has not seen; the status bar counts them.
+    int unreadLog() const { return m_unreadLog; }
+    // When the feed's current draw began: what was shown before it rests.
+    QDateTime drawStartedAt() const { return m_drawStartedAt; }
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -115,9 +132,13 @@ public slots:
     void previousPage();
     void showPage(int page);
     // The next page of the view, under what is on the board. The endless
-    // board does it by itself near its end; "Load more" and autoscroll do it
-    // on pages too, as B.LAIR_QT's do.
+    // board does it by itself near its end, and autoscroll on pages too, as
+    // B.LAIR_QT's do.
     void loadMore();
+    // The end of the suggestions with "refresh by itself" on: a new draw of
+    // them without the ones shown, and new ones looked for in the background
+    // when few are left. False when there is nothing more to show now.
+    bool continueFeed();
     // Works out the view again; newDraw - Refresh - also draws the feed's
     // exploration anew.
     void refresh(bool newDraw = false);
@@ -127,7 +148,7 @@ public slots:
     // Runs commands of `python3 -m hoard_ml` in a row, each one its
     // arguments; while others run, they wait their turn. The view is worked
     // out again when they are done.
-    void runPython(const QList<QStringList> &commands, bool showLog = true);
+    void runPython(const QList<QStringList> &commands);
     void synchronize();
     void editLibrary();
     void editSites();
@@ -147,6 +168,23 @@ private:
     };
 
     void display(const View &view, bool remember);
+    // The feed's order for the current draw, less the resting suggestions;
+    // `resting` gets how many were left out for resting.
+    QVector<int> feedItems(int *resting = nullptr) const;
+    // Starts a new draw of the feed: what was shown so far rests.
+    void startDraw();
+    // The suggestions in m_allItems[from, end) have been shown.
+    void noteShown(int from, int end);
+    // "Find new" in the background, when it can run without asking.
+    void findInBackground();
+    // Marks the current view in the switch above the board.
+    void updateViewSwitch();
+    // Rebuilds the row of page numbers.
+    void updatePageNumbers();
+    // A line for the ML log; lines from Python count as unread while the log
+    // is closed.
+    void log(const QString &text, bool fromPython = true);
+    void updateLogButton();
     // After the store is read again: the views' pictures found by id. False
     // when the picture is gone.
     bool rebind(View &view) const;
@@ -187,20 +225,21 @@ private:
     PinStore m_store;
     QString m_databasePath;
     MasonryView *m_board;
-    QLabel *m_title;
+    // The views as one switch: For you, Library, Liked, and the view of the
+    // moment (more like, a description, a tag) when there is one.
+    QToolButton *m_viewButtons[3];
+    QToolButton *m_contextButton;
     QToolButton *m_backButton;
     QToolButton *m_undoButton;
     QTimer *m_undoTimer;
     QWidget *m_pager;
-    // Under the board, as in B.LAIR_QT: ◀ Page [n] of N ▶, endless
-    // scrolling, Load more; below them autoscroll and its speed.
-    QPushButton *m_previousButton;
-    QPushButton *m_nextButton;
+    // One row under the board: ‹ 1 2 3 … 12 ›, "Find more" at the end of
+    // the suggestions, autoscroll and its speed. The endless board keeps
+    // only "Find more" and autoscroll.
+    QToolButton *m_previousButton;
+    QToolButton *m_nextButton;
+    QWidget *m_pageNumbers;
     QPushButton *m_moreButton;
-    QSpinBox *m_pageSpin;
-    QLabel *m_pageCountLabel;
-    QCheckBox *m_endlessCheck;
-    QPushButton *m_loadMoreButton;
     QCheckBox *m_autoscrollCheck;
     QSlider *m_autoscrollSpeed;
     QTimer *m_autoscrollTimer;
@@ -208,6 +247,16 @@ private:
     int m_from = 0;
     int m_shown = 0;
     QPlainTextEdit *m_log;
+    QDockWidget *m_logDock;
+    // "Python: 3 new messages" in the status bar: a click opens the log.
+    QToolButton *m_logButton;
+    int m_unreadLog = 0;
+    bool m_logAlert = false; // something failed since the log was read
+    QAction *m_endlessAction;
+    QAction *m_autoRefreshAction;
+    // Verdicts the model has not learned yet, and the wait for a quiet moment.
+    int m_untrained = 0;
+    QTimer *m_trainTimer;
     View m_view;
     QVector<View> m_history;
     QVector<int> m_allItems;
@@ -235,6 +284,10 @@ private:
     // The feed's draw (its exploration): new at every Refresh, the same in
     // between, so that saving or liking does not shuffle the board.
     quint32 m_feedSeed;
+    QDateTime m_drawStartedAt;
+    // The latest time a suggestion was noted as shown: a new draw starts
+    // after it, so that what was just shown rests.
+    QDateTime m_lastShownAt;
     // A language chosen while Python worked: changed when it is done.
     bool m_languagePending = false;
     // The last "not for me": the picture's id and what it was before.

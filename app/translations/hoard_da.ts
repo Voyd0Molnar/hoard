@@ -126,14 +126,6 @@
             <translation>Tilføjer det nye fra biblioteket, søger på de valgte sider efter dine mest typiske tags, beregner vektorerne og træner modellen igen</translation>
         </message>
         <message>
-            <source>Learn again</source>
-            <translation>Lær igen</translation>
-        </message>
-        <message>
-            <source>Trains the taste model on what you keep, like and turn down</source>
-            <translation>Træner smagsmodellen på det, du har, kan lide og afviser</translation>
-        </message>
-        <message>
             <source>Refresh</source>
             <translation>Opdater</translation>
         </message>
@@ -150,44 +142,12 @@
             <translation>Finder de billeder, der passer til en beskrivelse, i dit bibliotek og forslagene. CLIP forstår engelsk bedst: “a girl reading in the rain”. (Ctrl+F)</translation>
         </message>
         <message>
-            <source>◀ Previous</source>
-            <translation>◀ Forrige</translation>
-        </message>
-        <message>
-            <source>Next ▶</source>
-            <translation>Næste ▶</translation>
-        </message>
-        <message>
-            <source>Page:</source>
-            <translation>Side:</translation>
-        </message>
-        <message>
-            <source>of %1</source>
-            <translation>af %1</translation>
-        </message>
-        <message>
-            <source>Load more</source>
-            <translation>Indlæs mere</translation>
-        </message>
-        <message>
-            <source>The next page under the ones on the board</source>
-            <translation>Den næste side under dem, der er på tavlen</translation>
-        </message>
-        <message>
             <source>Autoscroll</source>
             <translation>Autoscroll</translation>
         </message>
         <message>
             <source>Scrolls the board by itself and loads the next page at its end</source>
             <translation>Ruller tavlen af sig selv og indlæser den næste side ved dens slutning</translation>
-        </message>
-        <message>
-            <source>Speed:</source>
-            <translation>Hastighed:</translation>
-        </message>
-        <message>
-            <source>Pages are inactive while endless scrolling or autoscroll is on.</source>
-            <translation>Sidekontrollerne er deaktiveret, mens uendelig rulning eller autoscroll er slået til.</translation>
         </message>
         <message>
             <source>The end of the board - autoscroll stopped.</source>
@@ -535,14 +495,6 @@ HOARD tager billeder fra B.LAIR_QTs bibliotek og de mapper, du vælger under ☰
             <translation>Kunne ikke gemme: %1</translation>
         </message>
         <message>
-            <source>Hidden. The model learns it at “Learn again”.</source>
-            <translation>Skjult. Modellen lærer det ved “Lær igen”.</translation>
-        </message>
-        <message>
-            <source>Liked. The model learns it at “Learn again”.</source>
-            <translation>Synes godt om. Modellen lærer det ved “Lær igen”.</translation>
-        </message>
-        <message>
             <source>Taken back.</source>
             <translation>Fortrudt.</translation>
         </message>
@@ -692,6 +644,80 @@ HOARD tager billeder fra B.LAIR_QTs bibliotek og de mapper, du vælger under ☰
         <message>
             <source>Never</source>
             <translation>Aldrig</translation>
+        </message>
+        <message>
+            <source>Refresh by itself</source>
+            <translation>Opdater af sig selv</translation>
+        </message>
+        <message>
+            <source>At the end of the suggestions, a new order of them instead of stopping; new ones are looked for when few are left</source>
+            <translation>Ved slutningen af forslagene en ny rækkefølge i stedet for at stoppe; der ledes efter nye, når der er få tilbage</translation>
+        </message>
+        <message>
+            <source>Speed</source>
+            <translation>Hastighed</translation>
+        </message>
+        <message>
+            <source>Opens the ML log</source>
+            <translation>Åbner ML-loggen</translation>
+        </message>
+        <message>
+            <source>You have seen all the suggestions there are for now; they rest for ten days or so.
+
+“Find new” looks for more.</source>
+            <translation>Alle forslag, der er lige nu, er allerede vist; de hviler omkring ti dage.
+
+“Find nye” leder efter flere.</translation>
+        </message>
+        <message>
+            <source>You have seen all the suggestions there are for now - looking for new ones…</source>
+            <translation>Alle forslag, der er lige nu, er allerede vist - leder efter nye…</translation>
+        </message>
+        <message>
+            <source>A new order of the suggestions, without the ones you have seen</source>
+            <translation>En ny rækkefølge af forslagene, uden dem der er vist</translation>
+        </message>
+        <message>
+            <source>Pages are inactive while autoscroll is on.</source>
+            <translation>Sidekontrollerne er deaktiveret, mens autoscroll er slået til.</translation>
+        </message>
+        <message>
+            <source>Previous page (Ctrl+Page Up)</source>
+            <translation>Forrige side (Ctrl+Page Up)</translation>
+        </message>
+        <message>
+            <source>Next page (Ctrl+Page Down)</source>
+            <translation>Næste side (Ctrl+Page Down)</translation>
+        </message>
+        <message>
+            <source>Hidden.</source>
+            <translation>Skjult.</translation>
+        </message>
+        <message>
+            <source>Liked.</source>
+            <translation>Synes godt om.</translation>
+        </message>
+        <message>
+            <source>Learning your taste in the background…</source>
+            <translation>Lærer din smag i baggrunden…</translation>
+        </message>
+        <message numerus="yes">
+            <source>The model has learned %n new verdict(s); the next draw uses them.</source>
+            <translation>
+                <numerusform>Modellen har lært %n ny vurdering; næste rækkefølge bruger den.</numerusform>
+                <numerusform>Modellen har lært %n nye vurderinger; næste rækkefølge bruger dem.</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Learning failed - details in the ML log.</source>
+            <translation>Indlæringen mislykkedes - detaljer i ML-loggen.</translation>
+        </message>
+        <message numerus="yes">
+            <source>Python: %n new message(s)</source>
+            <translation>
+                <numerusform>Python: %n ny besked</numerusform>
+                <numerusform>Python: %n nye beskeder</numerusform>
+            </translation>
         </message>
     </context>
     <context>

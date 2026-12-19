@@ -102,7 +102,17 @@ CREATE TABLE IF NOT EXISTS tag_counts (
     fetched_at  TEXT NOT NULL
 );
 
+-- Suggestions the board has shown, by their address: one passed over (not
+-- liked, saved or hidden) rests for a while - a new draw leaves it out -
+-- and may come back after. The address is the file's hash when its name
+-- has one, so the same picture on another site rests too, else the post's
+-- address. Only the window writes here.
+CREATE TABLE IF NOT EXISTS shown (
+    address     TEXT PRIMARY KEY,
+    at          TEXT NOT NULL
+);
+
 -- 2: images.file_url and images.meta; 3: taste.auc; 4: the tag tables and
--- images.guessed_tags; 5: tag_counts and images.duplicate_of. db.py and
--- PinStore add columns to older files.
-PRAGMA user_version = 5;
+-- images.guessed_tags; 5: tag_counts and images.duplicate_of; 6: shown.
+-- db.py and PinStore add columns to older files.
+PRAGMA user_version = 6;

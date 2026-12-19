@@ -13,7 +13,7 @@ worth following - the pattern, not their look: one row on top with the
 views as one switch and a wide search, the rest behind one button, and
 the pictures right under it.
 
-Decided:
+Decided, and done on main (not released yet):
 
 - **Pages stay the default**, as one narrow row of numbers under the
   board ("‹ 1 2 3 … 9 ›") instead of Previous, a spin box and Next.
@@ -39,6 +39,13 @@ Decided:
   the ones resting left out; when too few are left, "Find new" runs in
   the background, so there is always a next page.
 
+How they came out: the model trains after 10 new verdicts, or 2 minutes
+after the last one; a suggestion rests ten and a half days, by the hash
+in its file's name (the same picture on another site) or else its
+post's address, and only what was shown before the current draw rests,
+so the board never empties under the user. Autoscroll went into the
+row of pages as it was, a checkbox and a slider.
+
 Ideas, not decided yet:
 
 - **Autoscroll** as a small ▶ by the pages, its speed in a pop-up.
@@ -50,8 +57,7 @@ Ideas, not decided yet:
   (post, file, folder) as two submenus.
 - **Shorter messages** in the status bar and the tooltips.
 
-Before any of it: a look at which controls are used at all, and the
-screenshots in the README taken again after.
+Still to do: the screenshots in the README taken again.
 
 ## Windows
 
