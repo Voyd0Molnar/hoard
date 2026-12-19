@@ -24,7 +24,8 @@ Decided:
 - **Suggestions already shown step aside for a while.** A suggestion
   shown and passed over (not liked, saved or hidden) is held back by its
   post's address, so the same post from another site counts too, and
-  comes back after some time - it is not a verdict.
+  comes back after a week and a half (10-11 days) if it still fits the
+  taste - it is not a verdict.
 - **The ML log leaves the toolbar**: the status bar says when Python has
   something to tell ("Python: 2 new messages"), a click opens the log;
   it is also in the menu.
