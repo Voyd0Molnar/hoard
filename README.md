@@ -125,6 +125,8 @@ Site credentials are stored locally in plaintext with restricted permissions. Py
 
 ## Support
 
+Cat name is Tail Touch.
+
 [buymeacoffee.com/voyd0molnar](https://buymeacoffee.com/voyd0molnar)
 
 ## Licence
