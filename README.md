@@ -12,7 +12,7 @@ It learns from images you already have, fetches new ones from boorus and adjusts
 
 ![The library](docs/screenshot-library.webp)
 
-<img src="docs/screenshot-card.png" width="260" alt="A card: like, hide, save, copy">
+<img src="docs/screenshot-card.png" width="260" alt="A card: hide, save, copy, and the heart that is always in its corner">
 
 ## Features
 

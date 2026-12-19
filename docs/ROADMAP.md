@@ -57,7 +57,7 @@ Ideas, not decided yet:
   (post, file, folder) as two submenus.
 - **Shorter messages** in the status bar and the tooltips.
 
-Still to do: the screenshots in the README taken again.
+The screenshots in the README are taken again, on general-rated pictures from Safebooru.
 
 ## Windows
 
