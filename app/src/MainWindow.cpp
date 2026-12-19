@@ -48,6 +48,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace {
 
@@ -934,7 +935,9 @@ void MainWindow::loadMore()
 
 bool MainWindow::continueFeed()
 {
-    if (m_view.mode != Mode::Feed || !Library::autoRefresh())
+    // Nothing new since the last try: the end of the endless board asks at
+    // every bit of scrolling, and the ranking is not free.
+    if (m_view.mode != Mode::Feed || !Library::autoRefresh() || m_feedExhausted)
         return false;
     startDraw();
     int resting = 0;
@@ -943,6 +946,7 @@ bool MainWindow::continueFeed()
     if (fresh.size() < 2 * kPageSize)
         findInBackground();
     if (fresh.isEmpty()) {
+        m_feedExhausted = true;
         updatePager();
         statusBar()->showMessage(tr("You have seen all the suggestions there are for now - looking for new ones…"), 5000);
         return false;
@@ -1313,6 +1317,7 @@ void MainWindow::refresh(bool newDraw)
     const int end = m_shown;
     const int scroll = m_board->verticalScrollBar()->value();
     m_store.reload();
+    m_feedExhausted = false;
     m_blacklist = Ranker::loadBlacklist(Library::ownBlacklist());
     View view{m_view.mode, -1, m_view.pinId, 0, m_view.query, m_view.seed};
     if (!rebind(view))
@@ -1350,6 +1355,7 @@ void MainWindow::reload()
     const int end = m_shown;
 
     m_store.reload();
+    m_feedExhausted = false;
     QHash<qint64, int> indexOf;
     for (int i = 0; i < m_store.pins().size(); ++i)
         indexOf.insert(m_store.pins().at(i).id, i);

@@ -288,6 +288,8 @@ private:
     // The latest time a suggestion was noted as shown: a new draw starts
     // after it, so that what was just shown rests.
     QDateTime m_lastShownAt;
+    // The feed's end found nothing more to show; until the store is read again.
+    bool m_feedExhausted = false;
     // A language chosen while Python worked: changed when it is done.
     bool m_languagePending = false;
     // The last "not for me": the picture's id and what it was before.

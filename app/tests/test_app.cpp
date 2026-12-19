@@ -1492,6 +1492,19 @@ void testSimplerWindow()
     for (const QStringList &command : std::as_const(ran))
         fetched = fetched || command.value(0) == QLatin1String("fetch");
     check("and with few left, new ones are looked for in the background", fetched);
+    // All shown: the end stays where it is, and asks once, not at every turn.
+    window->showPage(0);
+    ran.clear();
+    next->click();
+    check("with everything shown the board stays", window->allItems().size() == 50, QString::number(window->allItems().size()));
+    const int asked = int(ran.size());
+    next->click();
+    next->click();
+    check("and does not ask again until something changes", asked > 0 && int(ran.size()) == asked,
+          QStringLiteral("%1 then %2").arg(asked).arg(ran.size()));
+    window->reload();
+    next->click();
+    check("after a reload it looks again", int(ran.size()) > asked);
     Library::setSetup({});
     Library::setSuggestFrom({});
     QFile::remove(Library::settingsPath());
