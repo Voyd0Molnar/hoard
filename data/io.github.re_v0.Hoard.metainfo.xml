@@ -34,6 +34,24 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.9.0" date="2026-12-19">
+      <description>
+        <p>A simpler window. One row on top: the views as one switch, the
+        search, "Find new" and the menu. The pages are one row of numbers
+        under the board; endless scrolling, Refresh (F5) and the ML log moved
+        into the menu, and the status bar counts Python's new messages.</p>
+        <ul>
+          <li>The model learns by itself in the background, after ten new
+          verdicts or a couple of quiet minutes; "Learn again" is gone.</li>
+          <li>A suggestion you have seen and passed over rests for ten days
+          or so, the same picture from another site too.</li>
+          <li>"Refresh by itself": the end of the board brings a new order of
+          what you have not seen yet, and looks for new suggestions when few
+          are left.</li>
+          <li>The heart stays in a corner of every card.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.8.2" date="2026-12-18">
       <description>
         <p>New addresses: donations go to buymeacoffee.com/voyd0molnar, and
