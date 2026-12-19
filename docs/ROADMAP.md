@@ -32,10 +32,15 @@ Decided:
 - **The views as one switch** (For you, Library, Liked) with the current
   one marked, so the title row above the board goes.
 - **♥ always in a corner of the card**; the other buttons still on hover.
+- **"Refresh" (F5)** leaves the toolbar: a shortcut, a menu entry, and
+  **a setting to refresh by itself** for browsing without end. With it
+  on, the end of the board (its last page, or the end of endless
+  scrolling) brings a fresh order of suggestions instead of stopping,
+  the ones resting left out; when too few are left, "Find new" runs in
+  the background, so there is always a next page.
 
 Ideas, not decided yet:
 
-- **"Refresh" (F5)** as a shortcut and a menu entry only.
 - **Autoscroll** as a small ▶ by the pages, its speed in a pop-up.
 - **One settings window** with tabs - library, sites, blacklist, CLIP,
   saving, look - instead of six entries in ☰. The two saving entries are
