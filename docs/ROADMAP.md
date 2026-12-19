@@ -29,11 +29,12 @@ Decided:
 - **The ML log leaves the toolbar**: the status bar says when Python has
   something to tell ("Python: 2 new messages"), a click opens the log;
   it is also in the menu.
+- **The views as one switch** (For you, Library, Liked) with the current
+  one marked, so the title row above the board goes.
+- **♥ always in a corner of the card**; the other buttons still on hover.
 
 Ideas, not decided yet:
 
-- **The views as one switch** (For you, Library, Liked) with the current
-  one marked, so the title row above the board can go.
 - **"Refresh" (F5)** as a shortcut and a menu entry only.
 - **Autoscroll** as a small ▶ by the pages, its speed in a pop-up.
 - **One settings window** with tabs - library, sites, blacklist, CLIP,
@@ -41,7 +42,7 @@ Ideas, not decided yet:
   one choice. "Synchronise with the library" could happen at start
   and when B.LAIR_QT's library changes.
 - **A shorter card menu**: copying (picture, link, path) and opening
-  (post, file, folder) as two submenus; ♥ always in a corner of the card.
+  (post, file, folder) as two submenus.
 - **Shorter messages** in the status bar and the tooltips.
 
 Before any of it: a look at which controls are used at all, and the
