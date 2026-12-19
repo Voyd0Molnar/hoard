@@ -8,24 +8,39 @@ The window has grown a control for everything: three ways to move through
 the board, three buttons that start Python, and a menu of separate
 dialogs. The aim: fewer things to read before the pictures, with nothing
 lost - what goes away from sight stays one click or a shortcut away.
-Ideas, none decided yet:
+Galleries of the same kind (pixiv, ArtStation, Cara) agree on a pattern
+worth following - the pattern, not their look: one row on top with the
+views as one switch and a wide search, the rest behind one button, and
+the pictures right under it.
 
-- **One button to look for more.** "Find new" already trains; "Learn
-  again" could go, with training after enough verdicts or when HOARD is
-  idle. "Refresh" (F5) could live on as a shortcut and in the menu.
-- **One way through the board by default.** Pages, endless scrolling
-  and autoscroll with its speed fill two rows under the board. Endless
-  scrolling as the default and pages as a setting would leave one row;
-  "Load more" and "Find more" could become the one button at the end;
-  autoscroll and its speed a small pop-up.
-- **The ML log out of the toolbar**: into the menu, or opened from the
-  status bar when Python reports something.
+Decided:
+
+- **Pages stay the default**, as one narrow row of numbers under the
+  board ("‹ 1 2 3 … 9 ›") instead of Previous, a spin box and Next.
+  Endless scrolling becomes a setting; with it on, the row is the one
+  "Find more" button at the end.
+- **The model learns by itself.** "Learn again" goes: HOARD trains
+  after enough new verdicts, or when it is idle, in the background.
+- **Suggestions already shown step aside for a while.** A suggestion
+  shown and passed over (not liked, saved or hidden) is held back by its
+  post's address, so the same post from another site counts too, and
+  comes back after some time - it is not a verdict.
+- **The ML log leaves the toolbar**: the status bar says when Python has
+  something to tell ("Python: 2 new messages"), a click opens the log;
+  it is also in the menu.
+
+Ideas, not decided yet:
+
+- **The views as one switch** (For you, Library, Liked) with the current
+  one marked, so the title row above the board can go.
+- **"Refresh" (F5)** as a shortcut and a menu entry only.
+- **Autoscroll** as a small ▶ by the pages, its speed in a pop-up.
 - **One settings window** with tabs - library, sites, blacklist, CLIP,
   saving, look - instead of six entries in ☰. The two saving entries are
   one choice. "Synchronise with the library" could happen at start
   and when B.LAIR_QT's library changes.
 - **A shorter card menu**: copying (picture, link, path) and opening
-  (post, file, folder) as two submenus.
+  (post, file, folder) as two submenus; ♥ always in a corner of the card.
 - **Shorter messages** in the status bar and the tooltips.
 
 Before any of it: a look at which controls are used at all, and the
