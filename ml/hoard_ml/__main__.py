@@ -354,6 +354,16 @@ def cmd_train(args, db):
 DUPLICATE_LIKENESS = 0.92
 
 
+def cmd_restore_previews(args, db):
+    """The suggestions' pictures gone from the cache, fetched again."""
+    from . import boorus
+    restored, failed = boorus.restore_previews(db, only=set(args.source) if args.source else None)
+    if restored or failed:
+        print(f"{restored} pictures fetched again" + (f", {failed} could not be (left off the board)" if failed else ""))
+    else:
+        print("no picture is missing")
+
+
 def cmd_mark_copies(args, db):
     """Copies among the suggestions, without training: after pictures were
     added (an import, a search on the sites)."""
@@ -588,6 +598,10 @@ def main(argv=None):
     sub.add_parser("train").set_defaults(run=cmd_train)
     sub.add_parser("mark-copies", help="mark suggestions that are copies, without training").set_defaults(
         run=cmd_mark_copies)
+    p = sub.add_parser("restore-previews", help="fetch again the suggestions' pictures gone from the cache")
+    p.add_argument("--source", metavar="NAME", action="append",
+                   help="only from this site (again for more); all when not given")
+    p.set_defaults(run=cmd_restore_previews)
     sub.add_parser("capabilities", help="whether the CLIP add-on can run here").set_defaults(run=cmd_capabilities)
     sub.add_parser("status").set_defaults(run=cmd_status)
     args = parser.parse_args(argv)

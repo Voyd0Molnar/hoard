@@ -506,15 +506,31 @@ void MainWindow::firstStart()
         return;
     }
     // Quietly: pictures B.LAIR_QT saved since, and files gone from it.
+    QList<QStringList> commands;
     const Library::Setup library = Library::setup();
-    if (library.isEmpty())
-        return;
-    QList<QStringList> commands{library.importCommand()};
-    if (Library::clipEnabled() && QFileInfo(Library::modelFile()).isFile())
-        commands.append({QStringLiteral("embed")});
-    // Suggestions that are copies of what B.LAIR_QT saved since.
-    commands.append({QStringLiteral("mark-copies")});
-    runPython(commands);
+    if (!library.isEmpty()) {
+        commands.append(library.importCommand());
+        if (Library::clipEnabled() && QFileInfo(Library::modelFile()).isFile())
+            commands.append({QStringLiteral("embed")});
+        // Suggestions that are copies of what B.LAIR_QT saved since.
+        commands.append({QStringLiteral("mark-copies")});
+    }
+    // Suggestions' pictures gone from the cache (it may be emptied): back
+    // from the chosen sites, and on the board again once they are. Hidden
+    // ones and copies are never shown, and need none.
+    const QStringList chosen = Library::suggestFrom();
+    const auto lost = [&chosen](const Pin &pin) {
+        return !pin.isLibrary() && pin.pictureMissing && !pin.thumbPath.isEmpty() && pin.verdict >= 0 && !pin.isCopy()
+            && chosen.contains(pin.source);
+    };
+    if (std::any_of(m_store.pins().begin(), m_store.pins().end(), lost)) {
+        QStringList restore{QStringLiteral("restore-previews")};
+        for (const QString &site : chosen)
+            restore << QStringLiteral("--source") << site;
+        commands.append(restore);
+    }
+    if (!commands.isEmpty())
+        runPython(commands);
 }
 
 QList<QStringList> MainWindow::plan(bool fetchCandidates)
@@ -731,7 +747,7 @@ void MainWindow::display(const View &view, bool remember)
     }
     case Mode::Library:
         for (int i = 0; i < pins.size(); ++i) {
-            if (pins.at(i).isLibrary())
+            if (pins.at(i).isLibrary() && !pins.at(i).pictureMissing)
                 items.append(i);
         }
         m_emptyText = tr("The library is empty.\n\nHOARD takes pictures from B.LAIR_QT's library and the "
@@ -739,7 +755,7 @@ void MainWindow::display(const View &view, bool remember)
         break;
     case Mode::Liked:
         for (int i = 0; i < pins.size(); ++i) {
-            if (pins.at(i).verdict > 0)
+            if (pins.at(i).verdict > 0 && !pins.at(i).pictureMissing)
                 items.append(i);
         }
         m_emptyText = tr("Nothing liked yet. Point at a picture and click ♥ (or press L).");
@@ -754,7 +770,8 @@ void MainWindow::display(const View &view, bool remember)
         QVector<int> near;
         for (const int row : rows) {
             const int index = byLook ? m_store.pinOfClipRow(row) : m_store.pinOfRow(row);
-            if (index >= 0 && pins.at(index).verdict >= 0 && !pins.at(index).isCopy() && !Ranker::isBlacklisted(pins.at(index), m_blacklist))
+            if (index >= 0 && pins.at(index).verdict >= 0 && !pins.at(index).isCopy() && !pins.at(index).pictureMissing
+                && !Ranker::isBlacklisted(pins.at(index), m_blacklist))
                 near.append(index);
         }
         // Every fifth place: a picture further away that shares at least a
@@ -769,7 +786,8 @@ void MainWindow::display(const View &view, bool remember)
         const QVector<int> rows = Ranker::nearest(m_store.clipVectors(), m_descriptions.value(view.query), kSearchCount);
         for (const int row : rows) {
             const int index = m_store.pinOfClipRow(row);
-            if (index >= 0 && pins.at(index).verdict >= 0 && !pins.at(index).isCopy() && !Ranker::isBlacklisted(pins.at(index), m_blacklist))
+            if (index >= 0 && pins.at(index).verdict >= 0 && !pins.at(index).isCopy() && !pins.at(index).pictureMissing
+                && !Ranker::isBlacklisted(pins.at(index), m_blacklist))
                 items.append(index);
         }
         m_emptyText = tr("No picture has a vector yet - “Find new” makes them.");
@@ -780,7 +798,7 @@ void MainWindow::display(const View &view, bool remember)
         std::vector<std::pair<float, int>> scored;
         for (int i = 0; i < pins.size(); ++i) {
             const Pin &pin = pins.at(i);
-            if (pin.verdict < 0 || pin.isCopy() || Ranker::isBlacklisted(pin, m_blacklist))
+            if (pin.verdict < 0 || pin.isCopy() || pin.pictureMissing || Ranker::isBlacklisted(pin, m_blacklist))
                 continue;
             const QString &tags = pin.tags.isEmpty() ? pin.guessedTags : pin.tags;
             if (!tags.split(QLatin1Char(' '), Qt::SkipEmptyParts).contains(view.query))

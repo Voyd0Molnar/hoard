@@ -20,6 +20,7 @@ import math
 import re
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -276,6 +277,69 @@ def save_preview(url: str, source: str, post_id: str, headers: dict | None = Non
         partial.replace(target)  # rename() fails on Windows when target exists
     with Image.open(target) as image:
         return target, image.width, image.height
+
+
+def restore_previews(db, log=print, only: set[str] | None = None) -> tuple[int, int]:
+    """The suggestions' pictures gone from the cache - a cache may be emptied
+    at any time - fetched again from where they came, by the address kept
+    with each post. Only what the board can show (not hidden, not a copy),
+    only from the sites in `only` when given. Each site is asked in turn,
+    as politely as a search; the sites side by side. A picture the site no
+    longer has (404, 410) is given up: its post stays off the board and is
+    not asked for again. Returns how many came back and how many not."""
+    missing = []
+    for image_id, source, post_id, thumb, meta in db.execute(
+            "SELECT id, source, post_id, thumb_path, meta FROM images"
+            " WHERE kind = 'candidate' AND thumb_path IS NOT NULL AND thumb_path != ''"
+            " AND COALESCE(duplicate_of, 0) = 0"
+            " AND id NOT IN (SELECT image_id FROM feedback WHERE verdict = -1)"):
+        if (only is not None and source not in only) or Path(thumb).exists():
+            continue
+        try:
+            url = json.loads(meta or "{}").get("preview_url") or ""
+        except ValueError:
+            url = ""
+        if url and post_id and _web(url):
+            missing.append((image_id, source, str(post_id), url))
+    if not missing:
+        return 0, 0
+    log(f"{len(missing)} pictures of suggestions are gone from the cache; fetching them again")
+    known = {}
+    try:
+        for site in sites.all_sources():
+            known[site.name] = site
+    except Exception as error:  # a broken list of sites still leaves the default headers
+        log(f"the list of sites could not be read: {error}")
+    by_host: dict[str, list] = {}
+    for entry in missing:
+        by_host.setdefault(urllib.parse.urlparse(entry[3]).hostname or "", []).append(entry)
+
+    def run(entries):
+        done, gone, failed = [], [], 0
+        for image_id, source, post_id, url in entries:
+            site = known.get(source)
+            headers = site.headers(USER_AGENT, url) if site else {"User-Agent": USER_AGENT}
+            try:
+                thumb, _, _ = save_preview(url, source, post_id, headers)
+                done.append((str(thumb), image_id))
+            except Exception as error:  # gone from the site, or the site is down: left out
+                failed += 1
+                if isinstance(error, urllib.error.HTTPError) and error.code in (404, 410):
+                    gone.append((image_id,))
+                if failed <= 3:
+                    log(f"{source}: picture of {post_id} failed: {error}")
+        return done, gone, failed
+
+    restored = failed = 0
+    with ThreadPoolExecutor(max_workers=min(MAX_SITES_AT_ONCE, len(by_host))) as pool:
+        for future in as_completed([pool.submit(run, entries) for entries in by_host.values()]):
+            done, gone, lost = future.result()
+            db.executemany("UPDATE images SET thumb_path = ? WHERE id = ?", done)
+            db.executemany("UPDATE images SET thumb_path = '' WHERE id = ?", gone)
+            db.commit()
+            restored += len(done)
+            failed += lost
+    return restored, failed
 
 
 def fetch_candidates(db, queries: int, per_query: int, ratings: set[str], blacklist_for,

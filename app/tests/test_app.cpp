@@ -1508,6 +1508,32 @@ void testSimplerWindow()
     Library::setSetup({});
     Library::setSuggestFrom({});
     QFile::remove(Library::settingsPath());
+
+    // A picture gone from the cache: off every board, and back from the
+    // chosen sites at the next start.
+    window.reset();
+    QTemporaryDir lostDir;
+    const QString lostPath = boardDatabase(lostDir, 6);
+    QFile::remove(lostDir.filePath(QStringLiteral("c0.png")));
+    QFile::remove(lostDir.filePath(QStringLiteral("c1.png")));
+    Library::setSuggestFrom({});
+    ran.clear();
+    window = std::make_unique<MainWindow>(lostPath);
+    window->pythonHook = [&ran](const QList<QStringList> &commands) { ran.append(commands); };
+    QCoreApplication::processEvents();
+    check("a picture without its file is on no board", window->allItems().size() == 4,
+          QString::number(window->allItems().size()));
+    check("with no site chosen nothing is asked for", ran.isEmpty(), ran.value(0).join(QLatin1Char(' ')));
+    Library::setSuggestFrom({QStringLiteral("Danbooru")});
+    window.reset();
+    window = std::make_unique<MainWindow>(lostPath);
+    window->pythonHook = [&ran](const QList<QStringList> &commands) { ran.append(commands); };
+    QCoreApplication::processEvents();
+    check("the start fetches them again from the chosen sites",
+          ran.contains(QStringList({QStringLiteral("restore-previews"), QStringLiteral("--source"), QStringLiteral("Danbooru")})),
+          ran.value(0).join(QLatin1Char(' ')));
+    Library::setSuggestFrom({});
+    QFile::remove(Library::settingsPath());
 }
 
 void testQueue()

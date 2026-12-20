@@ -43,6 +43,9 @@ struct Pin {
     int verdict = 0;
     // What a suggestion rests by once shown (PinStore::restKey).
     QString restKey;
+    // Its file is not there (a cache emptied, a file moved): no board shows
+    // it until it is back.
+    bool pictureMissing = false;
 
     bool isLibrary() const { return kind == QLatin1String("library"); }
     bool isCopy() const { return duplicateOf != 0 && !isLibrary(); }

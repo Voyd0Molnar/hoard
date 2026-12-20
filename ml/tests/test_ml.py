@@ -18,6 +18,7 @@ import json
 import os
 import pickle
 import sqlite3
+import urllib.error
 import sys
 import tempfile
 import threading
@@ -910,6 +911,48 @@ class Booru(TempEnv):
             added = boorus.fetch_candidates(self.db, 4, 2, {"g"}, lambda _: set(), [DANBOORU], log=lambda _: None)
         self.assertEqual(added, 2)
         self.assertTrue(any("page=2" in u for u in requested))
+
+
+class LostPreviews(TempEnv):
+    def test_pictures_gone_from_the_cache_come_back(self):
+        thumbs = paths.thumb_dir()
+        picture = io.BytesIO()
+        Image.new("RGB", (500, 250), (10, 120, 200)).save(picture, "PNG")
+        asked = []
+
+        def fake_get(url, limiter, headers=None, timeout=30):
+            asked.append(url)
+            if "gone" in url:
+                raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            if "down" in url:
+                raise OSError("timed out")
+            return picture.getvalue()
+
+        ids = {}
+        for post_id, source, url in (("1", "Example", "https://img.example/1.jpg"),
+                                     ("2", "Example", "https://img.example/gone.jpg"),
+                                     ("3", "Example", ""), ("4", "Example", "https://other.example/4.jpg"),
+                                     ("5", "Example", "https://img.example/down.jpg"),
+                                     ("6", "Example", "https://img.example/hidden.jpg"),
+                                     ("7", "Other", "https://img.other/7.jpg")):
+            ids[post_id] = pindb.add_image(self.db, kind="candidate", source=source, post_id=post_id,
+                                           thumb_path=str(thumbs / f"{source.lower()}_{post_id}.jpg"),
+                                           meta=json.dumps({"preview_url": url} if url else {}))
+        self.db.execute("INSERT INTO feedback VALUES (?, -1, ?)", (ids["6"], pindb.now()))
+        self.db.commit()
+        with mock.patch.object(boorus, "get", fake_get):
+            restored, failed = boorus.restore_previews(self.db, log=lambda _: None, only={"Example"})
+            self.assertEqual((restored, failed), (2, 2), "two back, one gone, one site down, one without an address")
+            self.assertNotIn("https://img.example/hidden.jpg", asked, "a hidden one is not asked for")
+            self.assertNotIn("https://img.other/7.jpg", asked, "nor a site not chosen")
+            with Image.open(thumbs / "example_1.jpg") as back:
+                self.assertEqual(back.size, (360, 180), "scaled as when it was first fetched")
+            self.assertTrue((thumbs / "example_4.jpg").exists())
+            gone = self.db.execute("SELECT thumb_path FROM images WHERE id = ?", (ids["2"],)).fetchone()[0]
+            self.assertEqual(gone, "", "what the site no longer has is given up")
+            asked.clear()
+            self.assertEqual(boorus.restore_previews(self.db, log=lambda _: None, only={"Example"}), (0, 1))
+            self.assertEqual(asked, ["https://img.example/down.jpg"], "only the one whose site was down is asked again")
 
 
 class FetchingFaster(TempEnv):

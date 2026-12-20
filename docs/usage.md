@@ -37,6 +37,11 @@ end of the board - its last page, or the end of endless scrolling - into a
 new order of what you have not seen yet, and looks for new suggestions in
 the background when few are left: browsing without end.
 
+The suggestions' pictures are kept in the cache. If it is emptied, they
+stay off the board and HOARD fetches them again from the chosen sites at
+the next start - not those of hidden suggestions or copies, and not again
+those the site no longer has.
+
 The **ML log** (☰) shows what Python says; the status bar counts its new
 messages ("Python: 3 new messages"), and a click there opens it.
 

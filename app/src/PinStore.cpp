@@ -176,6 +176,7 @@ bool PinStore::reload()
         pin.copyChecked = !q.value(15).isNull();
         if (!pin.isLibrary())
             pin.restKey = restKey(q.value(16).toString(), pin.postUrl, pin.id);
+        pin.pictureMissing = pin.imagePath().isEmpty() || !QFileInfo::exists(pin.imagePath());
         const QByteArray blob = q.value(12).toByteArray();
         if (!blob.isEmpty()) {
             const std::vector<float> values = floatsFromBlob(blob);

@@ -124,7 +124,7 @@ QVector<FeedItem> feed(const FeedInput &input)
     QVector<FeedItem> candidates;
     for (int i = 0; i < pins.size(); ++i) {
         const Pin &pin = pins.at(i);
-        if (pin.isLibrary() || pin.isCopy() || pin.verdict != 0 || isBlacklisted(pin, input.blacklist)
+        if (pin.isLibrary() || pin.isCopy() || pin.verdict != 0 || pin.pictureMissing || isBlacklisted(pin, input.blacklist)
             || (input.resting && input.resting->contains(pin.id)))
             continue;
         // A post without tags (some sites, some plugins) has no vector in tag
@@ -306,7 +306,8 @@ QVector<int> explore(const QVector<Pin> &pins, int clicked, const QVector<int> &
     std::vector<std::pair<double, int>> keyed;
     for (int i = 0; i < pins.size(); ++i) {
         const Pin &pin = pins.at(i);
-        if (i == clicked || skip.contains(i) || pin.verdict < 0 || pin.isCopy() || isBlacklisted(pin, blacklist))
+        if (i == clicked || skip.contains(i) || pin.verdict < 0 || pin.isCopy() || pin.pictureMissing
+            || isBlacklisted(pin, blacklist))
             continue;
         int shared = 0;
         for (const QString &tag : tagsOf(pin))
