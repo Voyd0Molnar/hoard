@@ -34,6 +34,13 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.9.1" date="2026-12-20">
+      <description>
+        <p>Pictures gone from the cache no longer leave empty "no picture"
+        cards: they stay off the board, and the next start fetches them again
+        from the chosen sites.</p>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-12-19">
       <description>
         <p>A simpler window. One row on top: the views as one switch, the
