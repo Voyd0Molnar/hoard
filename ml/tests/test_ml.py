@@ -963,7 +963,7 @@ class Pool(TempEnv):
         old = "2026-01-01T00:00:00.000Z"
         recent = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
         ids = {}
-        for name in ("passed", "recent", "liked", "hidden", "saved", "copy", "twice", "a", "b", "c"):
+        for name in ("passed", "recent", "liked", "hidden", "saved", "copy", "twice", "a", "b", "c", "newest"):
             thumb = thumbs / f"example_{name}.jpg"
             Image.new("RGB", (8, 8)).save(thumb)
             ids[name] = pindb.add_image(self.db, kind="candidate", source="Example", post_id=name,
@@ -993,8 +993,56 @@ class Pool(TempEnv):
         # Too many: the oldest not judged go, never one on the board now.
         self.assertEqual(boorus.prune_pool(self.db, log=lambda _: None, limit=3), 2)
         left = {row[0] for row in self.db.execute("SELECT post_id FROM images")}
-        self.assertEqual(left, {"recent", "liked", "hidden", "saved", "copy", "b", "c"},
+        self.assertEqual(left, {"recent", "liked", "hidden", "saved", "copy", "b", "c", "newest"},
                          "the two oldest went; judged, saved, copies and the one on the board stay")
+
+
+    def passed_over(self, post_id, **more):
+        image_id = pindb.add_image(self.db, kind="candidate", source="Example", post_id=post_id,
+                                   post_url=f"https://example.test/{post_id}", **more)
+        self.db.execute("INSERT INTO shown (address, at, times) VALUES (?, '2026-01-01T00:00:00.000Z', 3)",
+                        (f"https://example.test/{post_id}",))
+        self.db.commit()
+        return image_id
+
+    def test_its_copies_do_not_take_its_place(self):
+        original = self.passed_over("original")
+        for name, verdict in (("copy", 0), ("liked", 1)):
+            image_id = pindb.add_image(self.db, kind="candidate", source="Other", post_id=name)
+            self.db.execute("UPDATE images SET duplicate_of = ? WHERE id = ?", (original, image_id))
+            if verdict:
+                self.db.execute("INSERT INTO feedback VALUES (?, 1, ?)", (image_id, pindb.now()))
+        pindb.add_image(self.db, kind="candidate", source="Other", post_id="newest")
+        self.db.commit()
+        boorus.prune_pool(self.db, log=lambda _: None)
+        self.assertEqual({row[0] for row in self.db.execute("SELECT post_id FROM images")}, {"liked", "newest"})
+
+    def test_an_id_is_never_given_twice(self):
+        last = self.passed_over("last")
+        boorus.prune_pool(self.db, log=lambda _: None)
+        self.assertGreater(pindb.add_image(self.db, kind="candidate", source="Example", post_id="next"), last)
+
+    def test_a_like_waits_for_the_pruning(self):
+        self.passed_over("one")
+        pindb.add_image(self.db, kind="candidate", source="Example", post_id="newest")
+        self.db.commit()
+        file = self.db.execute("PRAGMA database_list").fetchone()[2]
+        real, said = boorus.rest_key, []
+
+        def meanwhile(*args):
+            window = sqlite3.connect(file, timeout=0.05)
+            try:
+                window.execute("INSERT INTO feedback VALUES (?, 1, 'now')", (args[0],))
+                said.append("written")
+            except sqlite3.OperationalError:
+                said.append("waits")
+            finally:
+                window.close()
+            return real(*args)
+
+        with mock.patch.object(boorus, "rest_key", meanwhile):
+            boorus.prune_pool(self.db, log=lambda _: None)
+        self.assertEqual(set(said), {"waits"})
 
 
 class FetchingFaster(TempEnv):

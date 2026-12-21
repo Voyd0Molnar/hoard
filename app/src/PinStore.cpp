@@ -53,7 +53,7 @@ QStringList schemaStatements()
 }
 
 // How long shown addresses are kept: longer than any suggestion rests.
-constexpr int kShownKeptDays = 30;
+constexpr int kShownKeptDays = 180;
 
 QString isoTime(const QDateTime &at)
 {
@@ -112,7 +112,7 @@ bool PinStore::open(const QString &path)
         {QStringLiteral("images"), QStringLiteral("guessed_tags"), QStringLiteral("TEXT NOT NULL DEFAULT ''")},
         {QStringLiteral("images"), QStringLiteral("duplicate_of"), QStringLiteral("INTEGER")},
         {QStringLiteral("taste"), QStringLiteral("auc"), QStringLiteral("REAL")},
-        {QStringLiteral("shown"), QStringLiteral("times"), QStringLiteral("INTEGER NOT NULL DEFAULT 1")}};
+        {QStringLiteral("shown"), QStringLiteral("times"), QStringLiteral("INTEGER NOT NULL DEFAULT 0")}};
     for (const auto &[table, column, type] : added) {
         bool present = false;
         if (q.exec(QStringLiteral("PRAGMA table_info(%1)").arg(table))) {
@@ -263,6 +263,10 @@ bool PinStore::setVerdict(int pinIndex, int verdict)
         m_error = q.lastError().text();
         return false;
     }
+    if (verdict != 0 && q.numRowsAffected() == 0) {
+        m_error.clear(); // no error: the picture is gone
+        return false;
+    }
     m_pins[pinIndex].verdict = verdict > 0 ? 1 : (verdict < 0 ? -1 : 0);
     return true;
 }
@@ -295,23 +299,36 @@ QString PinStore::restKey(const QString &fileUrl, const QString &postUrl, qint64
     return QStringLiteral("id:") + QString::number(id);
 }
 
-bool PinStore::markShown(const QStringList &addresses, const QDateTime &at, const QDateTime &drawStartedAt)
+bool PinStore::countSeen(const QStringList &addresses)
 {
     if (addresses.isEmpty())
         return true;
     m_db.transaction();
     QSqlQuery q(m_db);
-    // `times` counts draws: one more only when it was last shown before
-    // this draw began (pages turned back and forth count once).
-    q.prepare(QStringLiteral("INSERT INTO shown (address, at, times) VALUES (:address, :at, 1)"
-                             " ON CONFLICT(address) DO UPDATE SET at = excluded.at,"
-                             " times = shown.times + (CASE WHEN shown.at < :since THEN 1 ELSE 0 END)"));
+    q.prepare(QStringLiteral("UPDATE shown SET times = times + 1 WHERE address = :address"));
+    for (const QString &address : addresses) {
+        q.bindValue(QStringLiteral(":address"), address);
+        if (!q.exec()) {
+            m_error = q.lastError().text();
+            m_db.rollback();
+            return false;
+        }
+    }
+    return m_db.commit();
+}
+
+bool PinStore::markShown(const QStringList &addresses, const QDateTime &at)
+{
+    if (addresses.isEmpty())
+        return true;
+    m_db.transaction();
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral("INSERT INTO shown (address, at) VALUES (:address, :at)"
+                             " ON CONFLICT(address) DO UPDATE SET at = excluded.at"));
     const QString when = isoTime(at);
-    const QString since = isoTime(drawStartedAt.isValid() ? drawStartedAt : at);
     for (const QString &address : addresses) {
         q.bindValue(QStringLiteral(":address"), address);
         q.bindValue(QStringLiteral(":at"), when);
-        q.bindValue(QStringLiteral(":since"), since);
         if (!q.exec()) {
             m_error = q.lastError().text();
             m_db.rollback();

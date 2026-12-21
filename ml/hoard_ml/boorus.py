@@ -296,48 +296,60 @@ def rest_key(image_id: int, file_url: str | None, post_url: str | None) -> str:
 
 def prune_pool(db, log=print, limit: int = POOL_LIMIT) -> int:
     """Drops suggestions nobody judged: those passed over in DROP_AFTER_DRAWS
-    draws, then the oldest past `limit`. Liked, hidden and saved ones stay,
-    and copies of the library (they keep it from coming back). A dropped
+    draws, then the oldest past `limit` - and with each its copies, which
+    would come up in its place. Liked, hidden and saved ones stay. A dropped
     post is remembered, by site and by file, so no search brings it back.
     Returns how many went."""
     since = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - STILL_ON_THE_BOARD))
-    shown = {address: (times, at) for address, at, times in db.execute("SELECT address, at, times FROM shown")}
-    rows = db.execute(
-        "SELECT id, source, post_id, file_url, post_url, thumb_path FROM images i WHERE kind = 'candidate'"
-        " AND COALESCE(local_path, '') = '' AND COALESCE(duplicate_of, 0) = 0"
-        " AND NOT EXISTS (SELECT 1 FROM feedback f WHERE f.image_id = i.id) ORDER BY added_at, id").fetchall()
-    keep, drop = [], []
-    for row in rows:
-        times, at = shown.get(rest_key(row[0], row[3], row[4]), (0, ""))
-        if at >= since:
-            keep.append(row)  # recent: on the board, perhaps
-        elif times >= DROP_AFTER_DRAWS:
-            drop.append(row)
-        else:
-            keep.append(row)
-    extra = len(keep) - limit
-    if extra > 0:
-        # The oldest first, never one shown in the last day.
-        old = [row for row in keep if shown.get(rest_key(row[0], row[3], row[4]), (0, ""))[1] < since]
-        drop += old[:extra]
-    if not drop:
-        return 0
-    thumbs = paths.thumb_dir().resolve()
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    for image_id, source, post_id, file_url, _, thumb in drop:
-        db.execute("INSERT OR REPLACE INTO dropped (source, post_id, hash, at) VALUES (?,?,?,?)",
-                   (source, post_id or "", file_hash(file_url), stamp))
-        db.execute("DELETE FROM embeddings WHERE image_id = ?", (image_id,))
-        db.execute("DELETE FROM images WHERE id = ?", (image_id,))
-        if thumb:
-            path = Path(thumb)
-            try:
-                if path.resolve().parent == thumbs:  # only HOARD's own previews
-                    path.unlink(missing_ok=True)
-            except OSError:
-                pass
+    unjudged = ("SELECT id, source, post_id, file_url, post_url, thumb_path, COALESCE(duplicate_of, 0) FROM images i"
+                " WHERE kind = 'candidate' AND COALESCE(local_path, '') = ''"
+                " AND NOT EXISTS (SELECT 1 FROM feedback f WHERE f.image_id = i.id)"
+                # SQLite gives the highest id again once its row is gone, and
+                # the window knows pictures by id: that one waits.
+                " AND id < (SELECT MAX(id) FROM images) ORDER BY added_at, id")
     db.commit()
-    log(f"dropped {len(drop)} suggestions nobody chose (passed over {DROP_AFTER_DRAWS} times, or the oldest)")
+    # Locked from the choice on: a like in the window comes before or after.
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        shown = {address: (times, at) for address, at, times in db.execute("SELECT address, at, times FROM shown")}
+        copies: dict[int, list] = {}
+        keep, drop = [], []
+        for row in db.execute(unjudged).fetchall():
+            if row[6]:
+                copies.setdefault(row[6], []).append(row)
+                continue
+            times, at = shown.get(rest_key(row[0], row[3], row[4]), (0, ""))
+            if at < since and times >= DROP_AFTER_DRAWS:
+                drop.append(row)
+            else:
+                keep.append((row, at))
+        extra = len(keep) - limit
+        if extra > 0:
+            # The oldest first, never one shown in the last day.
+            drop += [row for row, at in keep if at < since][:extra]
+        chosen = len(drop)
+        drop += [copy for row in drop for copy in copies.get(row[0], [])]
+        for image_id, source, post_id, file_url, *_ in drop:
+            db.execute("INSERT OR REPLACE INTO dropped (source, post_id, hash, at) VALUES (?,?,?,?)",
+                       (source, post_id or f"id:{image_id}", file_hash(file_url), stamp))
+            db.execute("DELETE FROM embeddings WHERE image_id = ?", (image_id,))
+            db.execute("DELETE FROM images WHERE id = ?", (image_id,))
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+    # The files last: a row without its picture is worse than a stray file.
+    thumbs = paths.thumb_dir().resolve()
+    for row in drop:
+        try:
+            if row[5] and Path(row[5]).resolve().parent == thumbs:  # only HOARD's own previews
+                Path(row[5]).unlink(missing_ok=True)
+        except OSError:
+            pass
+    if drop:
+        log(f"dropped {chosen} suggestions nobody chose (passed over {DROP_AFTER_DRAWS} times, or the oldest)"
+            + (f" and {len(drop) - chosen} copies of them" if len(drop) > chosen else ""))
     return len(drop)
 
 

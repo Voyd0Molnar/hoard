@@ -735,6 +735,10 @@ HOARD nimmt Bilder aus der Bibliothek von B.LAIR_QT und den Ordnern, die du unte
             <source>“%1” is in the blacklist: HOARD shows and looks for no more of it</source>
             <translation>„%1“ steht auf der Blacklist: HOARD zeigt und sucht nichts mehr davon</translation>
         </message>
+        <message>
+            <source>This suggestion is no longer in the pool.</source>
+            <translation>Dieser Vorschlag ist nicht mehr im Pool.</translation>
+        </message>
     </context>
     <context>
         <name>MasonryView</name>

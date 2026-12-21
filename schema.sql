@@ -106,12 +106,12 @@ CREATE TABLE IF NOT EXISTS tag_counts (
 -- liked, saved or hidden) rests for a while - a new draw leaves it out -
 -- and may come back after. The address is the file's hash when its name
 -- has one, so the same picture on another site rests too, else the post's
--- address. Only the window writes here; `times` counts the draws that
--- showed it.
+-- address. Only the window writes here; `times` counts the draws in
+-- which it was in sight, not only on a page.
 CREATE TABLE IF NOT EXISTS shown (
     address     TEXT PRIMARY KEY,
     at          TEXT NOT NULL,
-    times       INTEGER NOT NULL DEFAULT 1
+    times       INTEGER NOT NULL DEFAULT 0
 );
 
 -- Suggestions dropped from the pool (passed over in three draws, or the

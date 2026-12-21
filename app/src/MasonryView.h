@@ -79,6 +79,8 @@ public:
     static QVector<CardAction> actionsFor(const Pin &pin);
     QRect actionRect(int pinIndex, CardAction action) const;
     int hoveredPin() const { return m_hovered; }
+    // The pins at least half in sight.
+    QVector<int> visiblePins() const;
     // The card the arrows chose (-1 when the mouse has taken over again).
     int selectedPin() const { return m_keySelection ? m_hovered : -1; }
 
@@ -115,6 +117,7 @@ private:
     // The arrows: the next card that way, by where the cards are.
     void moveSelection(int key);
     void select(int item);
+    bool inSight(int pinIndex) const;
     // All of a card's buttons when the mouse is on it, else ♥ alone.
     void paintButtons(QPainter &painter, int pinIndex, bool hovered) const;
     static QString actionText(CardAction action, const Pin &pin);
@@ -132,6 +135,7 @@ private:
     int m_hoveredButton = -1;
     // The arrows chose m_hovered; the mouse takes over once it moves.
     bool m_keySelection = false;
+    qint64 m_selectedId = 0; // indices change when the pictures are read anew
     // Where the mouse is over the board, when it is.
     std::optional<QPoint> m_mouse;
 };

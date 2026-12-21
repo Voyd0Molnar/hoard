@@ -240,6 +240,7 @@ void MasonryView::setItems(const QVector<Pin> *pins, const QVector<int> &items, 
     m_emptyText = emptyText;
     m_hovered = -1;
     m_hoveredButton = -1;
+    const bool chosen = m_keySelection;
     m_keySelection = false;
     // Pictures stay cached by pin id; only those of another size reload.
     ++m_generation;
@@ -249,6 +250,14 @@ void MasonryView::setItems(const QVector<Pin> *pins, const QVector<int> &items, 
     m_layout.cards.clear(); // the old pictures' places: nothing is under the mouse yet
     verticalScrollBar()->setValue(0);
     relayout();
+    // The card the arrows chose stays chosen, when it is still here.
+    for (int item = 0; chosen && item < m_items.size(); ++item) {
+        if (m_pins->at(m_items.at(item)).id == m_selectedId) {
+            m_keySelection = true;
+            m_hovered = m_items.at(item);
+            break;
+        }
+    }
     hoverAgain();
 }
 
@@ -332,6 +341,12 @@ void MasonryView::resizeEvent(QResizeEvent *event)
 
 void MasonryView::scrollContentsBy(int, int)
 {
+    // Scrolled away from the chosen card: the keys must not act on what
+    // is out of sight.
+    if (m_keySelection && !m_layout.cards.isEmpty() && !inSight(m_hovered)) {
+        m_keySelection = false;
+        m_hovered = -1;
+    }
     hoverAgain();
     viewport()->update();
     checkNearEnd();
@@ -343,12 +358,30 @@ void MasonryView::hoverAgain()
         hoverAt(*m_mouse);
 }
 
+bool MasonryView::inSight(int pinIndex) const
+{
+    const qsizetype item = m_items.indexOf(pinIndex);
+    return item >= 0 && item < m_layout.cards.size() && cardRect(int(item)).intersects(viewport()->rect());
+}
+
+QVector<int> MasonryView::visiblePins() const
+{
+    QVector<int> pins;
+    for (int item = 0; item < m_layout.cards.size() && item < m_items.size(); ++item) {
+        const QRect card = cardRect(item);
+        if (card.intersected(viewport()->rect()).height() * 2 >= card.height())
+            pins.append(m_items.at(item));
+    }
+    return pins;
+}
+
 void MasonryView::select(int item)
 {
     if (item < 0 || item >= m_items.size() || item >= m_layout.cards.size())
         return;
     m_keySelection = true;
     m_hovered = m_items.at(item);
+    m_selectedId = m_pins->at(m_hovered).id;
     m_hoveredButton = -1;
     // Into sight, with a gap around it.
     const QRect card = m_layout.cards.at(item);
@@ -365,7 +398,7 @@ void MasonryView::moveSelection(int key)
     const int count = int(std::min(m_items.size(), m_layout.cards.size()));
     if (count == 0)
         return;
-    const int current = m_hovered >= 0 ? int(m_items.indexOf(m_hovered)) : -1;
+    const int current = m_hovered >= 0 && inSight(m_hovered) ? int(m_items.indexOf(m_hovered)) : -1;
     if (current < 0 || current >= count) {
         // The first card in sight.
         const int top = verticalScrollBar()->value();
@@ -570,8 +603,10 @@ void MasonryView::leaveEvent(QEvent *event)
 {
     QAbstractScrollArea::leaveEvent(event);
     m_mouse.reset();
-    m_hovered = -1;
     m_hoveredButton = -1;
+    // What the arrows chose does not depend on where the mouse is.
+    if (!m_keySelection)
+        m_hovered = -1;
     viewport()->update();
 }
 
@@ -603,7 +638,7 @@ void MasonryView::keyPressEvent(QKeyEvent *event)
             return;
         case Qt::Key_Return:
         case Qt::Key_Enter:
-            if (m_hovered >= 0) {
+            if (m_hovered >= 0 && inSight(m_hovered)) {
                 emit pinActivated(m_hovered);
                 event->accept();
                 return;
@@ -613,7 +648,7 @@ void MasonryView::keyPressEvent(QKeyEvent *event)
             break;
         }
     }
-    if (m_hovered >= 0 && m_pins) {
+    if (m_hovered >= 0 && m_pins && inSight(m_hovered)) {
         std::optional<CardAction> action;
         if (event->matches(QKeySequence::Copy))
             action = CardAction::Copy;

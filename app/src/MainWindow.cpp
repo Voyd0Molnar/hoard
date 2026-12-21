@@ -403,6 +403,15 @@ MainWindow::MainWindow(const QString &databasePath, QWidget *parent)
     m_untrained = m_store.verdictsSinceTraining();
     if (m_untrained > 0)
         m_trainTimer->start();
+    // A moment after the board moves, not for what only flies past.
+    m_seenTimer = new QTimer(this);
+    m_seenTimer->setSingleShot(true);
+    m_seenTimer->setInterval(700);
+    connect(m_seenTimer, &QTimer::timeout, this, &MainWindow::noteSeen);
+    connect(m_board->verticalScrollBar(), &QScrollBar::valueChanged, this, [this]() {
+        if (!m_seenTimer->isActive()) // autoscroll never stops
+            m_seenTimer->start();
+    });
     // The view it showed when it was closed.
     const QString last = Library::lastView();
     if (last == QLatin1String("library"))
@@ -411,6 +420,8 @@ MainWindow::MainWindow(const QString &databasePath, QWidget *parent)
         showLiked();
     else
         showFeed();
+    m_history.clear(); // nothing came before it
+    m_backButton->setEnabled(false);
     // Once the window is up: the library for the first time, or what
     // changed in it since.
     QTimer::singleShot(0, this, &MainWindow::firstStart);
@@ -879,6 +890,7 @@ void MainWindow::startDraw()
     if (m_lastShownAt.isValid() && now <= m_lastShownAt)
         now = m_lastShownAt.addMSecs(1);
     m_drawStartedAt = now;
+    m_seenThisDraw.clear();
 }
 
 void MainWindow::noteShown(int from, int end)
@@ -898,7 +910,22 @@ void MainWindow::noteShown(int from, int end)
     if (at <= m_drawStartedAt)
         at = m_drawStartedAt.addMSecs(1);
     m_lastShownAt = at;
-    m_store.markShown(addresses, at, m_drawStartedAt);
+    m_store.markShown(addresses, at);
+}
+
+void MainWindow::noteSeen()
+{
+    if (m_view.mode != Mode::Feed || !isVisible() || isMinimized())
+        return;
+    QStringList addresses;
+    for (const int index : m_board->visiblePins()) {
+        const Pin &pin = m_store.pins().at(index);
+        if (pin.isLibrary() || pin.verdict != 0 || pin.restKey.isEmpty() || m_seenThisDraw.contains(pin.restKey))
+            continue;
+        m_seenThisDraw.insert(pin.restKey);
+        addresses.append(pin.restKey);
+    }
+    m_store.countSeen(addresses);
 }
 
 void MainWindow::updateViewSwitch()
@@ -951,6 +978,7 @@ void MainWindow::showRange(int from, int end)
     m_shown = std::clamp(end, m_from, total);
     m_board->setItems(&m_store.pins(), m_allItems.mid(m_from, m_shown - m_from), m_emptyText);
     noteShown(m_from, m_shown);
+    m_seenTimer->start();
     updatePager();
 }
 
@@ -1173,12 +1201,17 @@ void MainWindow::previousPage()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    rememberWindow();
+    QMainWindow::closeEvent(event);
+}
+
+void MainWindow::rememberWindow() const
+{
     Library::setWindowGeometry(saveGeometry());
     // Library and Liked are kept; anything else starts with suggestions.
     Library::setLastView(m_view.mode == Mode::Library ? QStringLiteral("library")
                              : m_view.mode == Mode::Liked ? QStringLiteral("liked")
                                                           : QStringLiteral("feed"));
-    QMainWindow::closeEvent(event);
 }
 
 void MainWindow::showFeed() { display({Mode::Feed, -1, 0, 0, {}, 0}, true); }
@@ -1456,6 +1489,12 @@ void MainWindow::judge(int pinIndex, int verdict)
 {
     const int before = m_store.pins().at(pinIndex).verdict;
     if (!m_store.setVerdict(pinIndex, verdict)) {
+        if (m_store.lastError().isEmpty()) {
+            // "Find new" has just dropped it from the pool.
+            reload();
+            statusBar()->showMessage(tr("This suggestion is no longer in the pool."), 4000);
+            return;
+        }
         statusBar()->showMessage(tr("Could not save it: %1").arg(m_store.lastError()));
         return;
     }
@@ -1684,8 +1723,9 @@ void MainWindow::openMenu(int pinIndex, const QPoint &globalPos)
             }
         }
     }
-    // One click to the blacklist, for a tag of this picture.
-    if (!ownTags.isEmpty()) {
+    // One click to the blacklist, for a tag of this picture - not a guessed
+    // one: the blacklist goes by the sites' tags.
+    if (!pin.tags.isEmpty()) {
         QMenu *never = menu.addMenu(tr("Never show"));
         never->setObjectName(QStringLiteral("neverMenu"));
         const auto label = [](QString tag) { return tag.replace(QLatin1Char('&'), QLatin1String("&&")); };

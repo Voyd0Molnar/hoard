@@ -108,6 +108,8 @@ public:
     int unreadLog() const { return m_unreadLog; }
     // When the feed's current draw began: what was shown before it rests.
     QDateTime drawStartedAt() const { return m_drawStartedAt; }
+    // Where the window is and what it shows, for the next one.
+    void rememberWindow() const;
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -176,6 +178,9 @@ private:
     QVector<int> feedItems(int *resting = nullptr) const;
     // Starts a new draw of the feed: what was shown so far rests.
     void startDraw();
+    // Counts, once a draw, the suggestions in sight: only those can have
+    // been passed over.
+    void noteSeen();
     // The suggestions in m_allItems[from, end) have been shown.
     void noteShown(int from, int end);
     // "Find new" in the background, when it can run without asking.
@@ -288,6 +293,8 @@ private:
     // between, so that saving or liking does not shuffle the board.
     quint32 m_feedSeed;
     QDateTime m_drawStartedAt;
+    QSet<QString> m_seenThisDraw;
+    QTimer *m_seenTimer = nullptr;
     // The latest time a suggestion was noted as shown: a new draw starts
     // after it, so that what was just shown rests.
     QDateTime m_lastShownAt;

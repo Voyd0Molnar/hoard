@@ -89,8 +89,9 @@ own tags. Both keep pictures out when HOARD looks for them and off the
 board, on every site. **Never show** in a picture's menu adds one of its
 tags to HOARD's own in one click.
 
-Suggestions nobody chose do not pile up: one passed over in three draws
-goes, and past 3000 not judged the oldest go - never what was liked,
+Suggestions nobody chose do not pile up: one that was in sight in three
+draws and passed over goes, with its copies from other sites, and past
+3000 not judged (copies aside) the oldest go - never what was liked,
 hidden or saved. A post that went is not fetched again.
 
 ## Everything else

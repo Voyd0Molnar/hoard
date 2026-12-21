@@ -62,6 +62,7 @@ MainWindow *openWindow(QApplication &app, const QByteArray &geometry)
         window->restoreGeometry(where);
     QObject::connect(window, &MainWindow::languageChanged, &app, [&app, window]() {
         installTranslations(app, Library::effectiveLanguage());
+        window->rememberWindow(); // the new one opens on the same view
         openWindow(app, window->saveGeometry());
         window->close();
     });

@@ -745,6 +745,10 @@ HOARD берёт изображения из библиотеки B.LAIR_QT и �
             <source>“%1” is in the blacklist: HOARD shows and looks for no more of it</source>
             <translation>«%1» в чёрном списке: HOARD больше не показывает и не ищет это</translation>
         </message>
+        <message>
+            <source>This suggestion is no longer in the pool.</source>
+            <translation>Этого предложения больше нет в подборке.</translation>
+        </message>
     </context>
     <context>
         <name>MasonryView</name>

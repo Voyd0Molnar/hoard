@@ -725,6 +725,10 @@ HOARD 从 B.LAIR_QT 的图库以及你在 ☰ → 图库 中选择的文件夹�
             <source>“%1” is in the blacklist: HOARD shows and looks for no more of it</source>
             <translation>“%1”已加入黑名单：HOARD 不再显示或搜索它</translation>
         </message>
+        <message>
+            <source>This suggestion is no longer in the pool.</source>
+            <translation>该推荐已不在推荐池中。</translation>
+        </message>
     </context>
     <context>
         <name>MasonryView</name>

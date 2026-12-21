@@ -725,6 +725,10 @@ HOARD は B.LAIR_QT のライブラリと、☰ → ライブラリ で選んだ
             <source>“%1” is in the blacklist: HOARD shows and looks for no more of it</source>
             <translation>「%1」をブラックリストに追加しました。HOARD は今後これを表示も検索もしません</translation>
         </message>
+        <message>
+            <source>This suggestion is no longer in the pool.</source>
+            <translation>この候補はもうプールにありません。</translation>
+        </message>
     </context>
     <context>
         <name>MasonryView</name>

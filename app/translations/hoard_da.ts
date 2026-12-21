@@ -735,6 +735,10 @@ HOARD tager billeder fra B.LAIR_QTs bibliotek og de mapper, du vælger under ☰
             <source>“%1” is in the blacklist: HOARD shows and looks for no more of it</source>
             <translation>“%1” er på blacklisten: HOARD viser og søger ikke mere af det</translation>
         </message>
+        <message>
+            <source>This suggestion is no longer in the pool.</source>
+            <translation>Forslaget er ikke længere i puljen.</translation>
+        </message>
     </context>
     <context>
         <name>MasonryView</name>

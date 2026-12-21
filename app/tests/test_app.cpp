@@ -1773,9 +1773,11 @@ void testSmallAdditions()
         PinStore store;
         store.open(path);
         const QDateTime first = QDateTime::currentDateTimeUtc().addDays(-30);
-        store.markShown({QStringLiteral("a")}, first, first.addSecs(-1));
-        store.markShown({QStringLiteral("a")}, first.addSecs(10), first.addSecs(-1));
-        store.markShown({QStringLiteral("a")}, first.addDays(12), first.addDays(12).addSecs(-1));
+        store.markShown({QStringLiteral("a")}, first);
+        store.countSeen({QStringLiteral("a")});
+        store.markShown({QStringLiteral("a")}, first.addSecs(10));
+        store.countSeen({QStringLiteral("a")});
+        store.markShown({QStringLiteral("a")}, first.addDays(12));
         int times = 0;
         {
             QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("count"));
@@ -1787,7 +1789,7 @@ void testSmallAdditions()
             db.close();
         }
         QSqlDatabase::removeDatabase(QStringLiteral("count"));
-        check("two draws, three pages: shown twice", times == 2, QString::number(times));
+        check("being shown again keeps the count of what was seen", times == 2, QString::number(times));
     }
 
     auto window = std::make_unique<MainWindow>(path);
@@ -1893,6 +1895,188 @@ void testSmallAdditions()
     QCoreApplication::sendEvent(board->viewport(), &move);
     check("the mouse takes over again", board->selectedPin() == -1);
     window.reset();
+    QFile::remove(Library::settingsPath());
+}
+
+void testTryingToBreakIt()
+{
+    begin("Trying to break the small additions");
+    QFile::remove(Library::settingsPath());
+    QTemporaryDir dir;
+    const QString path = boardDatabase(dir, 40);
+    const auto sql = [&path](const QString &statement) {
+        QVariant first;
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("aside"));
+            db.setDatabaseName(path);
+            db.open();
+            QSqlQuery q(db);
+            if (!q.exec(statement))
+                check("test statement", false, q.lastError().text());
+            first = q.next() ? q.value(0) : QVariant();
+        }
+        QSqlDatabase::removeDatabase(QStringLiteral("aside"));
+        return first;
+    };
+    sql(QStringLiteral("UPDATE images SET guessed_tags = 'maybe_sky' WHERE kind = 'candidate'"));
+
+    auto window = std::make_unique<MainWindow>(path);
+    window->pythonHook = [](const QList<QStringList> &) {};
+    window->resize(1000, 800);
+    window->show();
+    QCoreApplication::processEvents();
+    MasonryView *board = window->board();
+    const auto press = [&board](int key) {
+        QKeyEvent down(QEvent::KeyPress, key, Qt::NoModifier);
+        QCoreApplication::sendEvent(board, &down);
+    };
+
+    // The pool is counted in months: a count must outlive the 30 days.
+    window->store().markShown({QStringLiteral("slow")}, QDateTime::currentDateTimeUtc().addDays(-45));
+    {
+        PinStore again;
+        again.open(path);
+    }
+    check("a draw 45 days ago still counts", sql(QStringLiteral("SELECT COUNT(*) FROM shown WHERE address = 'slow'")).toInt() == 1);
+
+    // Only what was in sight can have been passed over.
+    QThread::msleep(750);
+    QCoreApplication::processEvents();
+    const int noted = sql(QStringLiteral("SELECT COUNT(*) FROM shown WHERE times > 0 AND address <> 'slow'")).toInt();
+    int inSight = 0;
+    for (const QRect &card : board->layout().cards)
+        inSight += card.top() < board->viewport()->height() ? 1 : 0;
+    check("cards never scrolled to are not passed over", noted > 0 && noted <= inSight, QStringLiteral("%1 counted, %2 in sight").arg(noted).arg(inSight));
+
+    // Python finishes in the background while the arrows are in use.
+    press(Qt::Key_Right);
+    press(Qt::Key_Down);
+    const qint64 chosen = window->store().pins().at(board->selectedPin()).id;
+    window->reload();
+    check("the chosen card outlives a reload", board->selectedPin() >= 0
+              && window->store().pins().at(board->selectedPin()).id == chosen, QString::number(board->selectedPin()));
+    if (board->selectedPin() < 0)
+        press(Qt::Key_Down);
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(board, &leave);
+    check("and the mouse leaving the board", board->selectedPin() >= 0, QString::number(board->selectedPin()));
+
+    board->verticalScrollBar()->setValue(board->verticalScrollBar()->maximum());
+    const qsizetype before = window->allItems().size();
+    press(Qt::Key_X);
+    check("X does nothing to a card scrolled out of sight", window->allItems().size() == before);
+    board->verticalScrollBar()->setValue(0);
+    // Pages turned, the same draw: counted once.
+    window->reload();
+    QThread::msleep(750);
+    QCoreApplication::processEvents();
+    check("a draw counts once however often it is looked at",
+          sql(QStringLiteral("SELECT MAX(times) FROM shown")).toInt() == 1);
+
+    // Guessed tags are not what the blacklist looks at.
+    bool offered = false;
+    QTimer::singleShot(200, window.get(), [&]() {
+        if (auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget())) {
+            offered = menu->findChild<QMenu *>(QStringLiteral("neverMenu")) != nullptr;
+            menu->close();
+        }
+    });
+    emit board->pinMenuRequested(board->items().first(), QPoint(10, 10));
+    check("Never show is not offered for a guess it cannot act on", !offered);
+
+    // Python has just dropped the picture that is being liked.
+    const int gone = board->items().first();
+    const qint64 goneId = window->store().pins().at(gone).id;
+    sql(QStringLiteral("DELETE FROM images WHERE id = %1").arg(goneId));
+    emit board->pinAction(gone, MasonryView::CardAction::Like);
+    check("a like that could not be kept is not shown as kept", window->store().indexOfId(goneId) < 0);
+
+    // Closed on Liked: the start has nothing to go back to.
+    window->showLiked();
+    window->close();
+    window = std::make_unique<MainWindow>(path);
+    window->pythonHook = [](const QList<QStringList> &) {};
+    window->goBack();
+    check("no way back from the first view", window->findChild<QAbstractButton *>(QStringLiteral("viewLiked"))->isChecked());
+    window.reset();
+    QFile::remove(Library::settingsPath());
+}
+
+// Keys, the mouse, views and Python's deletions in any order: the board must
+// never act on, or point at, a picture that is not there.
+void testAnyOrder()
+{
+    begin("Keys, mouse, views, reloads and dropped pictures in any order");
+    QFile::remove(Library::settingsPath());
+    QTemporaryDir dir;
+    const QString path = boardDatabase(dir, 150);
+    {
+        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("old"));
+        db.setDatabaseName(path);
+        db.open();
+        QSqlQuery q(db);
+        // The table as 0.9.1 left it.
+        check("an old table", q.exec(QStringLiteral("ALTER TABLE shown DROP COLUMN times")), q.lastError().text());
+        q.exec(QStringLiteral("INSERT INTO shown (address, at) VALUES ('old', strftime('%Y-%m-%dT%H:%M:%fZ')) "));
+        q.exec(QStringLiteral("UPDATE images SET tags = 'tag' || (id % 9) WHERE kind = 'candidate'"));
+    }
+    MainWindow window(path);
+    window.pythonHook = [](const QList<QStringList> &) {};
+    window.resize(900, 700);
+    window.show();
+    QCoreApplication::processEvents();
+    MasonryView *board = window.board();
+    {
+        QSqlDatabase aside = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("aside"));
+        aside.setDatabaseName(path);
+        aside.open();
+        std::mt19937 random(20261221);
+        const QList<int> keys{Qt::Key_Left, Qt::Key_Right, Qt::Key_Up, Qt::Key_Down, Qt::Key_Down, Qt::Key_Return, Qt::Key_L, Qt::Key_X};
+        int astray = 0;
+        for (int step = 0; step < 1500; ++step) {
+            const int what = int(random() % 100);
+            if (what < 70) {
+                QKeyEvent down(QEvent::KeyPress, keys.at(int(random() % keys.size())), Qt::NoModifier);
+                QCoreApplication::sendEvent(board, &down);
+            } else if (what < 76) {
+                const QPointF at(random() % 900, random() % 700);
+                QMouseEvent move(QEvent::MouseMove, at, at, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(board->viewport(), &move);
+            } else if (what < 80) {
+                board->verticalScrollBar()->setValue(int(random() % (board->verticalScrollBar()->maximum() + 1)));
+            } else if (what < 84) {
+                window.reload();
+            } else if (what < 86) {
+                window.refresh(random() % 2);
+            } else if (what < 88) {
+                QSqlQuery(aside).exec(QStringLiteral("DELETE FROM images WHERE kind = 'candidate' AND id = %1").arg(random() % 150));
+            } else if (what < 91) {
+                window.goBack();
+            } else if (what < 93) {
+                window.showLiked();
+            } else if (what < 95) {
+                window.showLibrary();
+            } else if (what < 98) {
+                window.showFeed();
+            } else if (what < 99) {
+                window.showTag(QStringLiteral("tag%1").arg(random() % 9));
+            } else {
+                window.resize(300 + int(random() % 900), 200 + int(random() % 700));
+            }
+            if (step % 10 == 0)
+                QCoreApplication::processEvents();
+            const int chosen = board->selectedPin();
+            astray += chosen >= 0 && !board->items().contains(chosen) ? 1 : 0;
+            for (const int pin : board->items())
+                astray += pin < 0 || pin >= window.store().pins().size() ? 1 : 0;
+        }
+        check("1500 steps, the board always on pictures that are there", astray == 0, QString::number(astray));
+        QSqlQuery counted(aside);
+        check("the old table counts now", counted.exec(QStringLiteral("SELECT times FROM shown WHERE address = 'old'"))
+                  && counted.next() && counted.value(0).toInt() == 0);
+    }
+    QSqlDatabase::removeDatabase(QStringLiteral("aside"));
+    QSqlDatabase::removeDatabase(QStringLiteral("old"));
     QFile::remove(Library::settingsPath());
 }
 
@@ -2049,6 +2233,8 @@ int main(int argc, char **argv)
     testPagesAndEndless();
     testSimplerWindow();
     testSmallAdditions();
+    testTryingToBreakIt();
+    testAnyOrder();
     testQueue();
     testStaleViews();
     testSupport();
