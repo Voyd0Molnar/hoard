@@ -2002,6 +2002,100 @@ void testTryingToBreakIt()
     QFile::remove(Library::settingsPath());
 }
 
+void testBreakingItAgain()
+{
+    begin("Trying to break them again: endless browsing, Never show further down, odd settings");
+    QFile::remove(Library::settingsPath());
+    QTemporaryDir dir;
+    const QString path = boardDatabase(dir, 300);
+    const auto sql = [&path](const QString &statement) {
+        QVariant first;
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("aside"));
+            db.setDatabaseName(path);
+            db.open();
+            QSqlQuery q(db);
+            if (!q.exec(statement))
+                check("test statement", false, q.lastError().text());
+            first = q.next() ? q.value(0) : QVariant();
+        }
+        QSqlDatabase::removeDatabase(QStringLiteral("aside"));
+        return first;
+    };
+    sql(QStringLiteral("UPDATE images SET tags = CASE WHEN id % 10 = 0 THEN 'Rare,tag' ELSE 'common' END WHERE kind = 'candidate'"));
+    const auto settle = []() {
+        QThread::msleep(750);
+        QCoreApplication::processEvents();
+    };
+
+    // Settings nobody wrote on purpose.
+    Library::setWindowGeometry(QByteArray("not a geometry"));
+    Library::setLastView(QStringLiteral("nonsense"));
+    auto window = std::make_unique<MainWindow>(path);
+    window->pythonHook = [](const QList<QStringList> &) {};
+    window->restoreGeometry(Library::windowGeometry());
+    window->resize(1000, 800);
+    window->show();
+    QCoreApplication::processEvents();
+    check("odd settings start with suggestions", window->findChild<QAbstractButton *>(QStringLiteral("viewFeed"))->isChecked());
+
+    // Never show, on the second page and scrolled down.
+    window->showPage(1);
+    MasonryView *board = window->board();
+    board->verticalScrollBar()->setValue(400);
+    const int scroll = board->verticalScrollBar()->value();
+    QList<qint64> kept;
+    for (const int index : board->items()) {
+        if (window->store().pins().at(index).tags == QLatin1String("common"))
+            kept.append(window->store().pins().at(index).id);
+    }
+    window->neverShow(QStringLiteral("Rare,tag"));
+    QList<qint64> now;
+    bool rare = false;
+    for (const int index : window->allItems())
+        rare = rare || window->store().pins().at(index).tags == QLatin1String("Rare,tag");
+    for (const int index : board->items())
+        now.append(window->store().pins().at(index).id);
+    check("a tag with a comma and a capital is blocked whole", Library::ownBlacklist() == QStringList{QStringLiteral("rare,tag")} && !rare,
+          Library::ownBlacklist().join(QLatin1Char('|')));
+    check("Never show leaves the user where they were", now == kept && board->verticalScrollBar()->value() == scroll,
+          QStringLiteral("%1 of %2 cards, scroll %3 of %4").arg(now.size()).arg(kept.size()).arg(board->verticalScrollBar()->value()).arg(scroll));
+    Library::setOwnBlacklist({});
+    window->refresh();
+    window->showPage(2);
+    window->neverShow(QStringLiteral("common"));
+    check("a page blocked whole gives way to what is left", !window->allItems().isEmpty() && !board->items().isEmpty(),
+          QStringLiteral("%1 left, %2 on the board").arg(window->allItems().size()).arg(board->items().size()));
+    window.reset();
+
+    // Endless, refreshing by itself: what is in sight while draws follow one
+    // another was passed over once.
+    Library::setOwnBlacklist({});
+    Library::setLastView(QStringLiteral("feed"));
+    Library::setEndlessBoard(true);
+    Library::setAutoRefresh(true);
+    sql(QStringLiteral("DELETE FROM shown"));
+    window = std::make_unique<MainWindow>(path);
+    window->pythonHook = [](const QList<QStringList> &) {};
+    window->resize(1000, 800);
+    window->show();
+    QCoreApplication::processEvents();
+    settle();
+    for (int draw = 0; draw < 3; ++draw) {
+        window->continueFeed();
+        // A nudge, as a hand on the wheel gives.
+        QScrollBar *bar = window->board()->verticalScrollBar();
+        bar->setValue(bar->value() + (draw % 2 ? -3 : 3));
+        settle();
+    }
+    check("three draws under the same cards count once", sql(QStringLiteral("SELECT MAX(times) FROM shown")).toInt() == 1,
+          sql(QStringLiteral("SELECT MAX(times) FROM shown")).toString());
+    window.reset();
+    Library::setEndlessBoard(false);
+    Library::setAutoRefresh(false);
+    QFile::remove(Library::settingsPath());
+}
+
 // Keys, the mouse, views and Python's deletions in any order: the board must
 // never act on, or point at, a picture that is not there.
 void testAnyOrder()
@@ -2058,6 +2152,10 @@ void testAnyOrder()
                 window.showLibrary();
             } else if (what < 98) {
                 window.showFeed();
+            } else if (what < 99 && step % 3 == 0) {
+                window.neverShow(QStringLiteral("tag%1").arg(random() % 9));
+                if (random() % 2)
+                    Library::setOwnBlacklist({});
             } else if (what < 99) {
                 window.showTag(QStringLiteral("tag%1").arg(random() % 9));
             } else {
@@ -2234,6 +2332,7 @@ int main(int argc, char **argv)
     testSimplerWindow();
     testSmallAdditions();
     testTryingToBreakIt();
+    testBreakingItAgain();
     testAnyOrder();
     testQueue();
     testStaleViews();

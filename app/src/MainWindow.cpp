@@ -688,8 +688,32 @@ void MainWindow::neverShow(const QString &tag)
         own.append(tag);
         Library::setOwnBlacklist(own);
     }
-    // Its pictures leave the board now, the draw kept.
-    refresh(false);
+    m_blacklist = Ranker::loadBlacklist(Library::ownBlacklist());
+    // Its pictures leave the board now, and the user stays where they were.
+    // The library and what is liked show everything, and "Similar" keeps
+    // the picture it is about.
+    if (m_view.mode != Mode::Library && m_view.mode != Mode::Liked) {
+        const int scroll = m_board->verticalScrollBar()->value();
+        QVector<int> left;
+        int from = 0;
+        int end = 0;
+        for (int i = 0; i < m_allItems.size(); ++i) {
+            const int index = m_allItems.at(i);
+            const bool about = m_view.mode == Mode::Similar && index == m_view.pin;
+            if (!about && Ranker::isBlacklisted(m_store.pins().at(index), m_blacklist))
+                continue;
+            left.append(index);
+            from += i < m_from ? 1 : 0;
+            end += i < m_shown ? 1 : 0;
+        }
+        m_allItems = left;
+        if (from == end && !left.isEmpty()) {
+            showPage(std::min(from, int(left.size()) - 1) / kPageSize); // the whole page went
+        } else {
+            showRange(from, end);
+            m_board->verticalScrollBar()->setValue(scroll);
+        }
+    }
     statusBar()->showMessage(tr("“%1” is in the blacklist: HOARD shows and looks for no more of it").arg(tag));
 }
 
@@ -890,7 +914,6 @@ void MainWindow::startDraw()
     if (m_lastShownAt.isValid() && now <= m_lastShownAt)
         now = m_lastShownAt.addMSecs(1);
     m_drawStartedAt = now;
-    m_seenThisDraw.clear();
 }
 
 void MainWindow::noteShown(int from, int end)
@@ -917,12 +940,18 @@ void MainWindow::noteSeen()
 {
     if (m_view.mode != Mode::Feed || !isVisible() || isMinimized())
         return;
+    // One shown rests that long, so a later draw has it again only then.
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    const QDateTime rested = now.addSecs(-kRestSeconds);
     QStringList addresses;
     for (const int index : m_board->visiblePins()) {
         const Pin &pin = m_store.pins().at(index);
-        if (pin.isLibrary() || pin.verdict != 0 || pin.restKey.isEmpty() || m_seenThisDraw.contains(pin.restKey))
+        if (pin.isLibrary() || pin.verdict != 0 || pin.restKey.isEmpty())
             continue;
-        m_seenThisDraw.insert(pin.restKey);
+        const auto counted = m_seenAt.constFind(pin.restKey);
+        if (counted != m_seenAt.constEnd() && *counted > rested)
+            continue;
+        m_seenAt.insert(pin.restKey, now);
         addresses.append(pin.restKey);
     }
     m_store.countSeen(addresses);
@@ -993,6 +1022,7 @@ void MainWindow::loadMore()
     const int more = std::min(kPageSize, int(m_allItems.size()) - m_shown);
     m_board->appendItems(m_allItems.mid(m_shown, more));
     noteShown(m_shown, m_shown + more);
+    m_seenTimer->start();
     m_shown += more;
     // The page last loaded is the page the board is on.
     m_view.page = (m_shown - 1) / kPageSize;

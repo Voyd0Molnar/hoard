@@ -293,7 +293,9 @@ private:
     // between, so that saving or liking does not shuffle the board.
     quint32 m_feedSeed;
     QDateTime m_drawStartedAt;
-    QSet<QString> m_seenThisDraw;
+    // When a suggestion in sight was counted. Not emptied by a new draw: on
+    // the endless board the cards of the last one are still there.
+    QHash<QString, QDateTime> m_seenAt;
     QTimer *m_seenTimer = nullptr;
     // The latest time a suggestion was noted as shown: a new draw starts
     // after it, so that what was just shown rests.

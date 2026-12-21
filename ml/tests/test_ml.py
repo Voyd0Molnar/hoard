@@ -1017,6 +1017,33 @@ class Pool(TempEnv):
         boorus.prune_pool(self.db, log=lambda _: None)
         self.assertEqual({row[0] for row in self.db.execute("SELECT post_id FROM images")}, {"liked", "newest"})
 
+    def test_no_search_brings_a_dropped_one_back(self):
+        digest = "c" * 32
+        self.passed_over("5", file_url=f"https://cdn/{digest}.jpg")
+        self.db.execute("UPDATE shown SET address = ?", (digest,))
+        pindb.add_image(self.db, kind="candidate", source="Example", post_id="newest")
+        self.db.commit()
+        self.assertEqual(boorus.prune_pool(self.db, log=lambda _: None), 1)
+        same = sources.Source("Example", "danbooru", "https://one.example")
+        other = sources.Source("Other", "danbooru", "https://two.example")
+
+        def fake_get(url, limiter, headers=None, timeout=30):
+            host = urllib.parse.urlparse(url).hostname
+            if host not in ("one.example", "two.example"):
+                return jpeg()
+            if "page=1" not in url:
+                return b"[]"
+            moved, copy, new = post(5, "cat"), post(77, "cat"), post(78, "cat")
+            moved["file_url"] = "https://cdn/" + "d" * 32 + ".jpg"  # the same post, its file replaced
+            copy["file_url"] = f"https://cdn/{digest}.jpg"
+            new["file_url"] = "https://cdn/" + "e" * 32 + ".jpg"
+            return json.dumps([moved] if host == "one.example" else [copy, new]).encode()
+
+        with mock.patch.object(boorus, "get", fake_get):
+            boorus.fetch_candidates(self.db, 0, 20, {"g"}, lambda _: set(), [same, other],
+                                    log=lambda _: None, searches=[["cat"]])
+        self.assertEqual({row[0] for row in self.db.execute("SELECT post_id FROM images")}, {"newest", "78"})
+
     def test_an_id_is_never_given_twice(self):
         last = self.passed_over("last")
         boorus.prune_pool(self.db, log=lambda _: None)
