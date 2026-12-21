@@ -46,7 +46,7 @@ post's address, and only what was shown before the current draw rests,
 so the board never empties under the user. Autoscroll went into the
 row of pages as it was, a checkbox and a slider.
 
-Small additions, done on main (not released yet): the window opens where
+Small additions, released in 0.9.2: the window opens where
 it was closed, on its view; suggestions passed over in three draws, or
 the oldest past 3000, leave the pool and are not fetched again; "Never
 show" puts a card's tag in the blacklist; the arrows choose a card; Copy
