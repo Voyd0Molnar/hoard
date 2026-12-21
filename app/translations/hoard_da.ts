@@ -559,26 +559,6 @@ HOARD tager billeder fra B.LAIR_QTs bibliotek og de mapper, du vælger under ☰
             <translation>Kopier</translation>
         </message>
         <message>
-            <source>Copy link</source>
-            <translation>Kopier link</translation>
-        </message>
-        <message>
-            <source>Copy path</source>
-            <translation>Kopier sti</translation>
-        </message>
-        <message>
-            <source>Open post</source>
-            <translation>Åbn opslag</translation>
-        </message>
-        <message>
-            <source>Open file</source>
-            <translation>Åbn fil</translation>
-        </message>
-        <message>
-            <source>Open folder</source>
-            <translation>Åbn mappe</translation>
-        </message>
-        <message>
             <source>Leave out this folder</source>
             <translation>Udelad denne mappe</translation>
         </message>
@@ -718,6 +698,42 @@ HOARD tager billeder fra B.LAIR_QTs bibliotek og de mapper, du vælger under ☰
                 <numerusform>Python: %n ny besked</numerusform>
                 <numerusform>Python: %n nye beskeder</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Picture</source>
+            <translation>Billede</translation>
+        </message>
+        <message>
+            <source>Link</source>
+            <translation>Link</translation>
+        </message>
+        <message>
+            <source>Path</source>
+            <translation>Sti</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Åbn</translation>
+        </message>
+        <message>
+            <source>Post</source>
+            <translation>Opslag</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>Fil</translation>
+        </message>
+        <message>
+            <source>Folder</source>
+            <translation>Mappe</translation>
+        </message>
+        <message>
+            <source>Never show</source>
+            <translation>Vis aldrig</translation>
+        </message>
+        <message>
+            <source>“%1” is in the blacklist: HOARD shows and looks for no more of it</source>
+            <translation>“%1” er på blacklisten: HOARD viser og søger ikke mere af det</translation>
         </message>
     </context>
     <context>

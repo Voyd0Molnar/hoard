@@ -556,26 +556,6 @@ HOARD 从 B.LAIR_QT 的图库以及你在 ☰ → 图库 中选择的文件夹�
             <translation>复制</translation>
         </message>
         <message>
-            <source>Copy link</source>
-            <translation>复制链接</translation>
-        </message>
-        <message>
-            <source>Copy path</source>
-            <translation>复制路径</translation>
-        </message>
-        <message>
-            <source>Open post</source>
-            <translation>打开帖子</translation>
-        </message>
-        <message>
-            <source>Open file</source>
-            <translation>打开文件</translation>
-        </message>
-        <message>
-            <source>Open folder</source>
-            <translation>打开文件夹</translation>
-        </message>
-        <message>
             <source>Leave out this folder</source>
             <translation>排除此文件夹</translation>
         </message>
@@ -708,6 +688,42 @@ HOARD 从 B.LAIR_QT 的图库以及你在 ☰ → 图库 中选择的文件夹�
             <translation>
                 <numerusform>Python：%n 条新消息</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Picture</source>
+            <translation>图片</translation>
+        </message>
+        <message>
+            <source>Link</source>
+            <translation>链接</translation>
+        </message>
+        <message>
+            <source>Path</source>
+            <translation>路径</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>打开</translation>
+        </message>
+        <message>
+            <source>Post</source>
+            <translation>帖子</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>文件</translation>
+        </message>
+        <message>
+            <source>Folder</source>
+            <translation>文件夹</translation>
+        </message>
+        <message>
+            <source>Never show</source>
+            <translation>不再显示</translation>
+        </message>
+        <message>
+            <source>“%1” is in the blacklist: HOARD shows and looks for no more of it</source>
+            <translation>“%1”已加入黑名单：HOARD 不再显示或搜索它</translation>
         </message>
     </context>
     <context>

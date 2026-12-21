@@ -252,6 +252,7 @@ def cmd_fetch(args, db):
         if listed:
             print(f"{source.name}: left out: " + ", ".join(sorted(listed)))
     searches = [[t] for t in args.tag] if args.tag else None
+    boorus.prune_pool(db)
     added = boorus.fetch_candidates(db, args.queries, args.per_query, ratings, blacklist_for, chosen,
                                     searches=searches)
     print(f"added {added} candidates; run embed next")

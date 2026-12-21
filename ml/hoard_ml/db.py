@@ -53,6 +53,8 @@ def migrate(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE images ADD COLUMN duplicate_of INTEGER")
     if "auc" not in {row[1] for row in db.execute("PRAGMA table_info(taste)")}:
         db.execute("ALTER TABLE taste ADD COLUMN auc REAL")
+    if "times" not in {row[1] for row in db.execute("PRAGMA table_info(shown)")}:
+        db.execute("ALTER TABLE shown ADD COLUMN times INTEGER NOT NULL DEFAULT 1")
     db.commit()
 
 

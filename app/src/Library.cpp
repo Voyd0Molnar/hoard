@@ -658,6 +658,26 @@ void setAutoRefresh(bool on)
     store(kAutoRefreshKey, on);
 }
 
+QByteArray windowGeometry()
+{
+    return settings().value(QStringLiteral("window/geometry")).toByteArray();
+}
+
+void setWindowGeometry(const QByteArray &geometry)
+{
+    store(QStringLiteral("window/geometry"), geometry);
+}
+
+QString lastView()
+{
+    return settings().value(QStringLiteral("window/view")).toString();
+}
+
+void setLastView(const QString &view)
+{
+    store(QStringLiteral("window/view"), view);
+}
+
 // --- theme -------------------------------------------------------------------
 
 QString theme()

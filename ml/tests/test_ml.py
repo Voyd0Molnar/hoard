@@ -18,6 +18,7 @@ import json
 import os
 import pickle
 import sqlite3
+import time
 import urllib.error
 import sys
 import tempfile
@@ -92,7 +93,7 @@ class Database(TempEnv):
 
     def test_schema_applies_again(self):
         pindb.connect().close()
-        self.assertEqual(self.db.execute("PRAGMA user_version").fetchone()[0], 6)
+        self.assertEqual(self.db.execute("PRAGMA user_version").fetchone()[0], 7)
 
     def test_a_first_version_file_gets_the_new_columns(self):
         old = self.dir / "old.sqlite3"
@@ -953,6 +954,47 @@ class LostPreviews(TempEnv):
             asked.clear()
             self.assertEqual(boorus.restore_previews(self.db, log=lambda _: None, only={"Example"}), (0, 1))
             self.assertEqual(asked, ["https://img.example/down.jpg"], "only the one whose site was down is asked again")
+
+
+class Pool(TempEnv):
+    def test_what_nobody_chose_goes_and_stays_gone(self):
+        thumbs = paths.thumb_dir()
+        thumbs.mkdir(parents=True, exist_ok=True)
+        old = "2026-01-01T00:00:00.000Z"
+        recent = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+        ids = {}
+        for name in ("passed", "recent", "liked", "hidden", "saved", "copy", "twice", "a", "b", "c"):
+            thumb = thumbs / f"example_{name}.jpg"
+            Image.new("RGB", (8, 8)).save(thumb)
+            ids[name] = pindb.add_image(self.db, kind="candidate", source="Example", post_id=name,
+                                        thumb_path=str(thumb), post_url=f"https://example.test/{name}",
+                                        file_url=f"https://example.test/{'ab' * 16}.jpg" if name == "passed" else None)
+        key = boorus.rest_key(ids["passed"], f"https://example.test/{'ab' * 16}.jpg", "https://example.test/passed")
+        self.assertEqual(key, "ab" * 16, "by its file's hash, as the window")
+        shown = {key: (old, 3), "https://example.test/recent": (recent, 5), "https://example.test/liked": (old, 3),
+                 "https://example.test/hidden": (old, 3), "https://example.test/saved": (old, 3),
+                 "https://example.test/copy": (old, 3), "https://example.test/twice": (old, 2)}
+        for address, (at, times) in shown.items():
+            self.db.execute("INSERT INTO shown (address, at, times) VALUES (?,?,?)", (address, at, times))
+        self.db.execute("INSERT INTO feedback VALUES (?, 1, ?)", (ids["liked"], pindb.now()))
+        self.db.execute("INSERT INTO feedback VALUES (?, -1, ?)", (ids["hidden"], pindb.now()))
+        self.db.execute("UPDATE images SET local_path = '/somewhere/saved.jpg' WHERE id = ?", (ids["saved"],))
+        self.db.execute("UPDATE images SET duplicate_of = ? WHERE id = ?", (ids["liked"], ids["copy"]))
+        self.db.commit()
+
+        self.assertEqual(boorus.prune_pool(self.db, log=lambda _: None), 1, "only the one passed over three times")
+        left = {row[0] for row in self.db.execute("SELECT post_id FROM images")}
+        self.assertNotIn("passed", left)
+        self.assertFalse((thumbs / "example_passed.jpg").exists(), "its preview goes too")
+        self.assertIn("ab" * 16, boorus.known_hashes(self.db), "the same file from another site stays out")
+        self.assertEqual([tuple(row) for row in self.db.execute("SELECT source, post_id FROM dropped")],
+                         [("Example", "passed")])
+
+        # Too many: the oldest not judged go, never one on the board now.
+        self.assertEqual(boorus.prune_pool(self.db, log=lambda _: None, limit=3), 2)
+        left = {row[0] for row in self.db.execute("SELECT post_id FROM images")}
+        self.assertEqual(left, {"recent", "liked", "hidden", "saved", "copy", "b", "c"},
+                         "the two oldest went; judged, saved, copies and the one on the board stay")
 
 
 class FetchingFaster(TempEnv):

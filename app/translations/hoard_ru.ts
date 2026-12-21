@@ -566,26 +566,6 @@ HOARD берёт изображения из библиотеки B.LAIR_QT и �
             <translation>Копировать</translation>
         </message>
         <message>
-            <source>Copy link</source>
-            <translation>Копировать ссылку</translation>
-        </message>
-        <message>
-            <source>Copy path</source>
-            <translation>Копировать путь</translation>
-        </message>
-        <message>
-            <source>Open post</source>
-            <translation>Открыть пост</translation>
-        </message>
-        <message>
-            <source>Open file</source>
-            <translation>Открыть файл</translation>
-        </message>
-        <message>
-            <source>Open folder</source>
-            <translation>Открыть папку</translation>
-        </message>
-        <message>
             <source>Leave out this folder</source>
             <translation>Исключить эту папку</translation>
         </message>
@@ -728,6 +708,42 @@ HOARD берёт изображения из библиотеки B.LAIR_QT и �
                 <numerusform>Python: %n новых сообщения</numerusform>
                 <numerusform>Python: %n новых сообщений</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Picture</source>
+            <translation>Картинку</translation>
+        </message>
+        <message>
+            <source>Link</source>
+            <translation>Ссылку</translation>
+        </message>
+        <message>
+            <source>Path</source>
+            <translation>Путь</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>Post</source>
+            <translation>Пост</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>Файл</translation>
+        </message>
+        <message>
+            <source>Folder</source>
+            <translation>Папку</translation>
+        </message>
+        <message>
+            <source>Never show</source>
+            <translation>Никогда не показывать</translation>
+        </message>
+        <message>
+            <source>“%1” is in the blacklist: HOARD shows and looks for no more of it</source>
+            <translation>«%1» в чёрном списке: HOARD больше не показывает и не ищет это</translation>
         </message>
     </context>
     <context>

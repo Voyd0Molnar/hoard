@@ -64,7 +64,8 @@ public:
     static QString restKey(const QString &fileUrl, const QString &postUrl, qint64 id);
     // When each address was last shown on the board.
     const QHash<QString, QDateTime> &shown() const { return m_shown; }
-    bool markShown(const QStringList &addresses, const QDateTime &at);
+    // `drawStartedAt`: an address last shown before it counts one draw more.
+    bool markShown(const QStringList &addresses, const QDateTime &at, const QDateTime &drawStartedAt = {});
     // Verdicts said since the taste model was last trained (all of them
     // when it never was).
     int verdictsSinceTraining();

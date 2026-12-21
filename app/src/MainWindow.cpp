@@ -6,6 +6,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "MainWindow.h"
+#include <QCloseEvent>
 #include "Dialogs.h"
 #include "Library.h"
 #include "MasonryView.h"
@@ -402,7 +403,14 @@ MainWindow::MainWindow(const QString &databasePath, QWidget *parent)
     m_untrained = m_store.verdictsSinceTraining();
     if (m_untrained > 0)
         m_trainTimer->start();
-    showFeed();
+    // The view it showed when it was closed.
+    const QString last = Library::lastView();
+    if (last == QLatin1String("library"))
+        showLibrary();
+    else if (last == QLatin1String("liked"))
+        showLiked();
+    else
+        showFeed();
     // Once the window is up: the library for the first time, or what
     // changed in it since.
     QTimer::singleShot(0, this, &MainWindow::firstStart);
@@ -662,6 +670,18 @@ void MainWindow::editBlacklist()
     statusBar()->showMessage(tr("Blacklist saved: %n tag(s) of HOARD's own", nullptr, int(Library::ownBlacklist().size())));
 }
 
+void MainWindow::neverShow(const QString &tag)
+{
+    QStringList own = Library::ownBlacklist();
+    if (!own.contains(tag, Qt::CaseInsensitive)) {
+        own.append(tag);
+        Library::setOwnBlacklist(own);
+    }
+    // Its pictures leave the board now, the draw kept.
+    refresh(false);
+    statusBar()->showMessage(tr("“%1” is in the blacklist: HOARD shows and looks for no more of it").arg(tag));
+}
+
 void MainWindow::chooseSaveFolder()
 {
     const QString folder = QFileDialog::getExistingDirectory(this, tr("Folder for saved pictures"), Library::saveFolder());
@@ -878,7 +898,7 @@ void MainWindow::noteShown(int from, int end)
     if (at <= m_drawStartedAt)
         at = m_drawStartedAt.addMSecs(1);
     m_lastShownAt = at;
-    m_store.markShown(addresses, at);
+    m_store.markShown(addresses, at, m_drawStartedAt);
 }
 
 void MainWindow::updateViewSwitch()
@@ -1149,6 +1169,16 @@ void MainWindow::previousPage()
     const int first = m_from / kPageSize;
     if (!Library::endlessBoard() && first > 0)
         showPage(first - 1);
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    Library::setWindowGeometry(saveGeometry());
+    // Library and Liked are kept; anything else starts with suggestions.
+    Library::setLastView(m_view.mode == Mode::Library ? QStringLiteral("library")
+                             : m_view.mode == Mode::Liked ? QStringLiteral("liked")
+                                                          : QStringLiteral("feed"));
+    QMainWindow::closeEvent(event);
 }
 
 void MainWindow::showFeed() { display({Mode::Feed, -1, 0, 0, {}, 0}, true); }
@@ -1591,26 +1621,37 @@ void MainWindow::openMenu(int pinIndex, const QPoint &globalPos)
     menu.addSeparator();
     if (!pin.isLibrary() && !pin.postId.isEmpty())
         menu.addAction(tr("Save"), this, withPin([this](int index) { save(index); }))->setShortcut(Qt::Key_S);
-    menu.addAction(tr("Copy"), this, withPin([this](int index) { copyPicture(index); }))->setShortcut(QKeySequence::Copy);
+    // Copying and opening: two short lists instead of six entries.
+    QMenu *copyMenu = menu.addMenu(tr("Copy"));
+    copyMenu->setObjectName(QStringLiteral("copyMenu"));
+    copyMenu->addAction(tr("Picture"), this, withPin([this](int index) { copyPicture(index); }))->setShortcut(QKeySequence::Copy);
     if (!pin.postUrl.isEmpty()) {
-        menu.addAction(tr("Copy link"), this, [url = pin.postUrl]() { QGuiApplication::clipboard()->setText(url); });
+        copyMenu->addAction(tr("Link"), this, [url = pin.postUrl]() { QGuiApplication::clipboard()->setText(url); });
     }
     if (!pin.localPath.isEmpty()) {
-        menu.addAction(tr("Copy path"), this, [path = pin.localPath]() {
+        copyMenu->addAction(tr("Path"), this, [path = pin.localPath]() {
             QGuiApplication::clipboard()->setText(QDir::toNativeSeparators(path));
         });
     }
-    menu.addSeparator();
     // The address comes from a site or a plugin: a web page, or nothing.
     const QUrl post(pin.postUrl);
-    if (post.scheme() == QLatin1String("https") || post.scheme() == QLatin1String("http"))
-        menu.addAction(tr("Open post"), this, [post]() { QDesktopServices::openUrl(post); });
+    const bool webPost = post.scheme() == QLatin1String("https") || post.scheme() == QLatin1String("http");
+    if (webPost || !pin.localPath.isEmpty()) {
+        QMenu *openMenu = menu.addMenu(tr("Open"));
+        openMenu->setObjectName(QStringLiteral("openMenu"));
+        if (webPost)
+            openMenu->addAction(tr("Post"), this, [post]() { QDesktopServices::openUrl(post); });
+        if (!pin.localPath.isEmpty()) {
+            openMenu->addAction(tr("File"), this, [path = pin.localPath]() {
+                QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+            });
+            const QString folder = QFileInfo(pin.localPath).absolutePath();
+            openMenu->addAction(tr("Folder"), this, [folder]() { QDesktopServices::openUrl(QUrl::fromLocalFile(folder)); });
+        }
+    }
     if (!pin.localPath.isEmpty()) {
-        menu.addAction(tr("Open file"), this, [path = pin.localPath]() {
-            QDesktopServices::openUrl(QUrl::fromLocalFile(path));
-        });
         const QString folder = QFileInfo(pin.localPath).absolutePath();
-        menu.addAction(tr("Open folder"), this, [folder]() { QDesktopServices::openUrl(QUrl::fromLocalFile(folder)); });
+        menu.addSeparator();
         menu.addAction(tr("Leave out this folder"), this, [this, folder]() {
             const auto answer = QMessageBox::question(this, tr("Leave out this folder"),
                 tr("Leave %1 out of the library? HOARD forgets its pictures; the files stay.")
@@ -1642,6 +1683,18 @@ void MainWindow::openMenu(int pinIndex, const QPoint &globalPos)
                     ->setToolTip(tr("Goes with this picture's tags; a click shows it, and the sites can be searched for it"));
             }
         }
+    }
+    // One click to the blacklist, for a tag of this picture.
+    if (!ownTags.isEmpty()) {
+        QMenu *never = menu.addMenu(tr("Never show"));
+        never->setObjectName(QStringLiteral("neverMenu"));
+        const auto label = [](QString tag) { return tag.replace(QLatin1Char('&'), QLatin1String("&&")); };
+        const QStringList blocked = Library::ownBlacklist();
+        for (const QString &tag : ownTags.mid(0, kTagsInMenu)) {
+            if (!blocked.contains(tag, Qt::CaseInsensitive))
+                never->addAction(label(tag), this, [this, tag]() { neverShow(tag); });
+        }
+        never->setEnabled(!never->isEmpty());
     }
     menu.setToolTipsVisible(true);
     menu.exec(globalPos);

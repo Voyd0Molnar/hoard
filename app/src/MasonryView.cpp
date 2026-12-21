@@ -240,6 +240,7 @@ void MasonryView::setItems(const QVector<Pin> *pins, const QVector<int> &items, 
     m_emptyText = emptyText;
     m_hovered = -1;
     m_hoveredButton = -1;
+    m_keySelection = false;
     // Pictures stay cached by pin id; only those of another size reload.
     ++m_generation;
     m_loading.clear();
@@ -280,10 +281,17 @@ void MasonryView::removePin(int pinIndex)
     const qsizetype item = m_items.indexOf(pinIndex);
     if (item < 0)
         return;
+    const bool chosen = m_keySelection && m_hovered == pinIndex;
     m_items.removeAt(item);
     m_hovered = -1;
     m_hoveredButton = -1;
     relayout();
+    if (chosen && !m_items.isEmpty()) {
+        // With the arrows: the card that took its place is the chosen one.
+        select(int(std::min<qsizetype>(item, m_items.size() - 1)));
+        return;
+    }
+    m_keySelection = false;
     hoverAgain();
 }
 
@@ -331,8 +339,81 @@ void MasonryView::scrollContentsBy(int, int)
 
 void MasonryView::hoverAgain()
 {
-    if (m_mouse && m_pins)
+    if (m_mouse && m_pins && !m_keySelection)
         hoverAt(*m_mouse);
+}
+
+void MasonryView::select(int item)
+{
+    if (item < 0 || item >= m_items.size() || item >= m_layout.cards.size())
+        return;
+    m_keySelection = true;
+    m_hovered = m_items.at(item);
+    m_hoveredButton = -1;
+    // Into sight, with a gap around it.
+    const QRect card = m_layout.cards.at(item);
+    QScrollBar *bar = verticalScrollBar();
+    if (card.top() - Masonry::kGap < bar->value())
+        bar->setValue(card.top() - Masonry::kGap);
+    else if (card.bottom() + Masonry::kGap > bar->value() + viewport()->height())
+        bar->setValue(std::min(card.top() - Masonry::kGap, card.bottom() + Masonry::kGap - viewport()->height()));
+    viewport()->update();
+}
+
+void MasonryView::moveSelection(int key)
+{
+    const int count = int(std::min(m_items.size(), m_layout.cards.size()));
+    if (count == 0)
+        return;
+    const int current = m_hovered >= 0 ? int(m_items.indexOf(m_hovered)) : -1;
+    if (current < 0 || current >= count) {
+        // The first card in sight.
+        const int top = verticalScrollBar()->value();
+        for (int item = 0; item < count; ++item) {
+            if (m_layout.cards.at(item).bottom() >= top) {
+                select(item);
+                return;
+            }
+        }
+        select(0);
+        return;
+    }
+    const QPoint from = m_layout.cards.at(current).center();
+    const int half = std::max(1, m_layout.columnWidth / 2);
+    int best = -1;
+    qint64 bestScore = 0;
+    for (int item = 0; item < count; ++item) {
+        if (item == current)
+            continue;
+        const QPoint to = m_layout.cards.at(item).center();
+        const int dx = to.x() - from.x();
+        const int dy = to.y() - from.y();
+        qint64 score = -1;
+        switch (key) {
+        case Qt::Key_Left:
+        case Qt::Key_Right:
+            // The nearest column that way, then the card level with it.
+            if ((key == Qt::Key_Left ? -dx : dx) >= half)
+                score = qint64(std::abs(dx)) * 100000 + std::abs(dy);
+            break;
+        case Qt::Key_Up:
+        case Qt::Key_Down:
+            // The same column, the next card up or down.
+            if (std::abs(dx) < half && (key == Qt::Key_Up ? -dy : dy) > 0)
+                score = std::abs(dy);
+            break;
+        default:
+            break;
+        }
+        if (score >= 0 && (best < 0 || score < bestScore)) {
+            best = item;
+            bestScore = score;
+        }
+    }
+    if (best >= 0)
+        select(best);
+    else
+        select(current); // at the edge: it stays, in sight
 }
 
 void MasonryView::hoverAt(const QPoint &viewportPos)
@@ -433,6 +514,15 @@ void MasonryView::paintEvent(QPaintEvent *)
         if (pinIndex == m_hovered)
             painter.fillRect(target, QColor(0, 0, 0, 60));
         painter.restore();
+        // The card the arrows chose: a ring, as the mouse is elsewhere.
+        if (pinIndex == m_hovered && m_keySelection) {
+            painter.save();
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(QPen(palette().color(QPalette::Highlight), 3));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRoundedRect(QRectF(target).adjusted(1.5, 1.5, -1.5, -1.5), kRadius, kRadius);
+            painter.restore();
+        }
 
         // A badge for what is already kept; what was liked has its red ♥.
         if (pin.isLibrary()) {
@@ -463,7 +553,13 @@ void MasonryView::paintEvent(QPaintEvent *)
 
 void MasonryView::mouseMoveEvent(QMouseEvent *event)
 {
-    m_mouse = event->position().toPoint();
+    const QPoint at = event->position().toPoint();
+    // A move where the mouse already was (the board scrolled under it) is
+    // not the user taking the mouse again.
+    if (m_keySelection && m_mouse == at)
+        return;
+    m_mouse = at;
+    m_keySelection = false;
     hoverAt(*m_mouse);
     // The keys act on the card under the mouse.
     if (m_hovered >= 0 && !hasFocus() && window()->isActiveWindow())
@@ -496,6 +592,27 @@ void MasonryView::mouseReleaseEvent(QMouseEvent *event)
 
 void MasonryView::keyPressEvent(QKeyEvent *event)
 {
+    if (m_pins && (event->modifiers() == Qt::NoModifier || event->modifiers() == Qt::KeypadModifier)) {
+        switch (event->key()) {
+        case Qt::Key_Left:
+        case Qt::Key_Right:
+        case Qt::Key_Up:
+        case Qt::Key_Down:
+            moveSelection(event->key());
+            event->accept();
+            return;
+        case Qt::Key_Return:
+        case Qt::Key_Enter:
+            if (m_hovered >= 0) {
+                emit pinActivated(m_hovered);
+                event->accept();
+                return;
+            }
+            break;
+        default:
+            break;
+        }
+    }
     if (m_hovered >= 0 && m_pins) {
         std::optional<CardAction> action;
         if (event->matches(QKeySequence::Copy))

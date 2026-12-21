@@ -1752,6 +1752,150 @@ void testStaleViews()
     QFile::remove(Library::settingsPath());
 }
 
+void testSmallAdditions()
+{
+    begin("Draws counted, the window remembered, Never show, a shorter card menu, the arrows");
+    QFile::remove(Library::settingsPath());
+    QTemporaryDir dir;
+    const QString path = boardDatabase(dir, 40);
+    {
+        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("tags"));
+        db.setDatabaseName(path);
+        db.open();
+        QSqlQuery(db).exec(QStringLiteral("UPDATE images SET tags = 'sky cat_ears' WHERE kind = 'candidate' AND id % 2 = 0"));
+        QSqlQuery(db).exec(QStringLiteral("UPDATE images SET tags = 'sea' WHERE kind = 'candidate' AND id % 2 = 1"));
+        db.close();
+    }
+    QSqlDatabase::removeDatabase(QStringLiteral("tags"));
+
+    // A suggestion counts once per draw, however often its page is shown.
+    {
+        PinStore store;
+        store.open(path);
+        const QDateTime first = QDateTime::currentDateTimeUtc().addDays(-30);
+        store.markShown({QStringLiteral("a")}, first, first.addSecs(-1));
+        store.markShown({QStringLiteral("a")}, first.addSecs(10), first.addSecs(-1));
+        store.markShown({QStringLiteral("a")}, first.addDays(12), first.addDays(12).addSecs(-1));
+        int times = 0;
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("count"));
+            db.setDatabaseName(path);
+            db.open();
+            QSqlQuery count(db);
+            count.exec(QStringLiteral("SELECT times FROM shown WHERE address = 'a'"));
+            times = count.next() ? count.value(0).toInt() : -1;
+            db.close();
+        }
+        QSqlDatabase::removeDatabase(QStringLiteral("count"));
+        check("two draws, three pages: shown twice", times == 2, QString::number(times));
+    }
+
+    auto window = std::make_unique<MainWindow>(path);
+    window->pythonHook = [](const QList<QStringList> &) {};
+    window->resize(1000, 800);
+    window->show();
+    QCoreApplication::processEvents();
+
+    // The window as it was closed: its size, and Liked.
+    window->resize(900, 700);
+    window->showLiked();
+    window->close();
+    check("its place kept", !Library::windowGeometry().isEmpty());
+    check("and its view", Library::lastView() == QLatin1String("liked"), Library::lastView());
+    window = std::make_unique<MainWindow>(path);
+    window->pythonHook = [](const QList<QStringList> &) {};
+    check("the next start shows Liked", window->findChild<QAbstractButton *>(QStringLiteral("viewLiked"))->isChecked());
+    Library::setLastView(QStringLiteral("feed"));
+    window.reset();
+    {
+        // What the first window showed rests now: all of it, back.
+        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("rest"));
+        db.setDatabaseName(path);
+        db.open();
+        QSqlQuery(db).exec(QStringLiteral("DELETE FROM shown"));
+        db.close();
+    }
+    QSqlDatabase::removeDatabase(QStringLiteral("rest"));
+    window = std::make_unique<MainWindow>(path);
+    window->pythonHook = [](const QList<QStringList> &) {};
+    window->resize(1000, 800);
+    window->show();
+    QCoreApplication::processEvents();
+
+    // The card's menu: Copy and Open as two short lists, and Never show.
+    MasonryView *board = window->board();
+    const int first = board->items().first();
+    QStringList top;
+    QStringList copy;
+    QStringList never;
+    QTimer::singleShot(200, window.get(), [&]() {
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        if (!menu)
+            return;
+        for (QAction *action : menu->actions())
+            top << action->text();
+        if (auto *c = menu->findChild<QMenu *>(QStringLiteral("copyMenu")))
+            for (QAction *action : c->actions())
+                copy << action->text();
+        if (auto *n = menu->findChild<QMenu *>(QStringLiteral("neverMenu")))
+            for (QAction *action : n->actions())
+                never << action->text();
+        menu->close();
+    });
+    emit board->pinMenuRequested(first, QPoint(10, 10));
+    check("no long list of copies and opens", !top.contains(QStringLiteral("Copy link")) && !top.contains(QStringLiteral("Open post"))
+          && top.contains(QStringLiteral("Copy")) && top.contains(QStringLiteral("Open")), top.join(QLatin1Char('|')));
+    check("Copy: the picture and the link", copy == QStringList({QStringLiteral("Picture"), QStringLiteral("Link")}),
+          copy.join(QLatin1Char('|')));
+    check("Never show: its own tags", !never.isEmpty() && never.size() <= 2, never.join(QLatin1Char('|')));
+
+    // Never show: the tag goes to the blacklist, its pictures off the board.
+    window->neverShow(QStringLiteral("sea"));
+    check("the tag is in the blacklist", Library::ownBlacklist().contains(QStringLiteral("sea")));
+    bool seaLeft = false;
+    for (const int index : board->items())
+        seaLeft = seaLeft || window->store().pins().at(index).tags == QLatin1String("sea");
+    check("its pictures left the board", !seaLeft);
+    Library::setOwnBlacklist({});
+    window->refresh();
+    QCoreApplication::processEvents();
+
+    // The arrows choose a card, Enter shows similar ones, X hides it and
+    // the next card is chosen.
+    auto press = [&board](int key) {
+        QKeyEvent down(QEvent::KeyPress, key, Qt::NoModifier);
+        QCoreApplication::sendEvent(board, &down);
+    };
+    press(Qt::Key_Right);
+    const int start = board->selectedPin();
+    check("an arrow chooses the first card in sight", start == board->items().first(), QString::number(start));
+    press(Qt::Key_Right);
+    const int right = board->selectedPin();
+    const QRect a = board->layout().cards.at(0);
+    const QRect b = board->layout().cards.at(int(board->items().indexOf(right)));
+    check("→ is the next column", right >= 0 && right != start && b.left() > a.left(), QString::number(right));
+    press(Qt::Key_Down);
+    const int below = board->selectedPin();
+    const QRect c = board->layout().cards.at(int(board->items().indexOf(below)));
+    check("↓ is the card under it", below != right && c.left() == b.left() && c.top() > b.top());
+    press(Qt::Key_Left);
+    press(Qt::Key_Up);
+    press(Qt::Key_Up);
+    check("↑ at the top stays", board->selectedPin() == start, QString::number(board->selectedPin()));
+    const int position = int(board->items().indexOf(start));
+    const int next = board->items().value(position + 1, -1);
+    press(Qt::Key_X);
+    check("X hides the chosen card", window->store().pins().at(start).verdict < 0);
+    check("and the next one is chosen", board->selectedPin() == next && next >= 0, QString::number(board->selectedPin()));
+    press(Qt::Key_Return);
+    check("Enter shows similar ones", window->findChild<QAbstractButton *>(QStringLiteral("viewContext"))->isVisible());
+    QMouseEvent move(QEvent::MouseMove, QPointF(5, 5), QPointF(5, 5), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(board->viewport(), &move);
+    check("the mouse takes over again", board->selectedPin() == -1);
+    window.reset();
+    QFile::remove(Library::settingsPath());
+}
+
 void testSupport()
 {
     begin("Asking for support: after 50 starts, then 40 or 100 later, never after Never, not twice a month");
@@ -1904,6 +2048,7 @@ int main(int argc, char **argv)
     testNoise();
     testPagesAndEndless();
     testSimplerWindow();
+    testSmallAdditions();
     testQueue();
     testStaleViews();
     testSupport();

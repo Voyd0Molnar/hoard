@@ -13,7 +13,7 @@ worth following - the pattern, not their look: one row on top with the
 views as one switch and a wide search, the rest behind one button, and
 the pictures right under it.
 
-Decided, and done on main (not released yet):
+Decided, and released in 0.9.0:
 
 - **Pages stay the default**, as one narrow row of numbers under the
   board ("‹ 1 2 3 … 9 ›") instead of Previous, a spin box and Next.
@@ -46,6 +46,12 @@ post's address, and only what was shown before the current draw rests,
 so the board never empties under the user. Autoscroll went into the
 row of pages as it was, a checkbox and a slider.
 
+Small additions, done on main (not released yet): the window opens where
+it was closed, on its view; suggestions passed over in three draws, or
+the oldest past 3000, leave the pool and are not fetched again; "Never
+show" puts a card's tag in the blacklist; the arrows choose a card; Copy
+and Open are two short lists in the card's menu.
+
 Ideas, not decided yet:
 
 - **Autoscroll** as a small ▶ by the pages, its speed in a pop-up.
@@ -53,8 +59,6 @@ Ideas, not decided yet:
   saving, look - instead of six entries in ☰. The two saving entries are
   one choice. "Synchronise with the library" could happen at start
   and when B.LAIR_QT's library changes.
-- **A shorter card menu**: copying (picture, link, path) and opening
-  (post, file, folder) as two submenus.
 - **Shorter messages** in the status bar and the tooltips.
 
 The screenshots in the README are taken again, on general-rated pictures from Safebooru.

@@ -106,13 +106,26 @@ CREATE TABLE IF NOT EXISTS tag_counts (
 -- liked, saved or hidden) rests for a while - a new draw leaves it out -
 -- and may come back after. The address is the file's hash when its name
 -- has one, so the same picture on another site rests too, else the post's
--- address. Only the window writes here.
+-- address. Only the window writes here; `times` counts the draws that
+-- showed it.
 CREATE TABLE IF NOT EXISTS shown (
     address     TEXT PRIMARY KEY,
-    at          TEXT NOT NULL
+    at          TEXT NOT NULL,
+    times       INTEGER NOT NULL DEFAULT 1
+);
+
+-- Suggestions dropped from the pool (passed over in three draws, or the
+-- oldest when there are too many): their posts are not fetched again, nor
+-- the same file from another site.
+CREATE TABLE IF NOT EXISTS dropped (
+    source      TEXT NOT NULL,
+    post_id     TEXT NOT NULL,
+    hash        TEXT NOT NULL DEFAULT '',
+    at          TEXT NOT NULL,
+    PRIMARY KEY (source, post_id)
 );
 
 -- 2: images.file_url and images.meta; 3: taste.auc; 4: the tag tables and
--- images.guessed_tags; 5: tag_counts and images.duplicate_of; 6: shown.
--- db.py and PinStore add columns to older files.
-PRAGMA user_version = 6;
+-- images.guessed_tags; 5: tag_counts and images.duplicate_of; 6: shown;
+-- 7: shown.times and dropped. db.py and PinStore add columns to older files.
+PRAGMA user_version = 7;

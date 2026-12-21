@@ -7,9 +7,15 @@ picture and the other buttons show: **✕** hide (with **Undo** in the
 status bar for a few seconds), **⤓** save to the library, **⧉** copy in
 full size - a suggestion's original is fetched first. The keys do the same
 for the picture under the mouse: `L`, `X`, `S`, `Ctrl+C`; `Ctrl+Z` undoes.
-A click anywhere else on the picture shows similar ones. The right-click
-menu also copies the post's link or the file's path, opens either, and can
-leave a picture's folder out of the library.
+A click anywhere else on the picture shows similar ones. The arrows choose
+a picture without the mouse (a ring marks it), the keys act on it, `Enter`
+shows similar ones; moving the mouse takes over again. The right-click
+menu also copies the post's link or the file's path (**Copy**), opens
+either (**Open**), puts one of the picture's tags in the blacklist
+(**Never show**), and can leave a picture's folder out of the library.
+
+HOARD opens where it was closed, on the view it showed (For you,
+Library or Liked).
 
 The row on top switches between **For you**, **Library** and **Liked**; a
 tag, a description or "more like this" shows there as the view of the
@@ -80,7 +86,12 @@ the sites** searches for it.
 **The blacklist** (☰ → Blacklist) is B.LAIR_QT's - every site's tags and
 each site's own, shown as they are and changed in B.LAIR_QT - plus HOARD's
 own tags. Both keep pictures out when HOARD looks for them and off the
-board, on every site.
+board, on every site. **Never show** in a picture's menu adds one of its
+tags to HOARD's own in one click.
+
+Suggestions nobody chose do not pile up: one passed over in three draws
+goes, and past 3000 not judged the oldest go - never what was liked,
+hidden or saved. A post that went is not fetched again.
 
 ## Everything else
 

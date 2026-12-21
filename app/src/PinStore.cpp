@@ -111,7 +111,8 @@ bool PinStore::open(const QString &path)
         {QStringLiteral("images"), QStringLiteral("meta"), QStringLiteral("TEXT NOT NULL DEFAULT '{}'")},
         {QStringLiteral("images"), QStringLiteral("guessed_tags"), QStringLiteral("TEXT NOT NULL DEFAULT ''")},
         {QStringLiteral("images"), QStringLiteral("duplicate_of"), QStringLiteral("INTEGER")},
-        {QStringLiteral("taste"), QStringLiteral("auc"), QStringLiteral("REAL")}};
+        {QStringLiteral("taste"), QStringLiteral("auc"), QStringLiteral("REAL")},
+        {QStringLiteral("shown"), QStringLiteral("times"), QStringLiteral("INTEGER NOT NULL DEFAULT 1")}};
     for (const auto &[table, column, type] : added) {
         bool present = false;
         if (q.exec(QStringLiteral("PRAGMA table_info(%1)").arg(table))) {
@@ -251,7 +252,9 @@ bool PinStore::setVerdict(int pinIndex, int verdict)
     if (verdict == 0) {
         q.prepare(QStringLiteral("DELETE FROM feedback WHERE image_id = :id"));
     } else {
-        q.prepare(QStringLiteral("INSERT OR REPLACE INTO feedback (image_id, verdict, at) VALUES (:id, :verdict, :at)"));
+        // Not for a picture Python dropped meanwhile (the pool is pruned).
+        q.prepare(QStringLiteral("INSERT OR REPLACE INTO feedback (image_id, verdict, at)"
+                                 " SELECT :id, :verdict, :at WHERE EXISTS (SELECT 1 FROM images WHERE id = :id)"));
         q.bindValue(QStringLiteral(":verdict"), verdict > 0 ? 1 : -1);
         q.bindValue(QStringLiteral(":at"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
     }
@@ -292,17 +295,23 @@ QString PinStore::restKey(const QString &fileUrl, const QString &postUrl, qint64
     return QStringLiteral("id:") + QString::number(id);
 }
 
-bool PinStore::markShown(const QStringList &addresses, const QDateTime &at)
+bool PinStore::markShown(const QStringList &addresses, const QDateTime &at, const QDateTime &drawStartedAt)
 {
     if (addresses.isEmpty())
         return true;
     m_db.transaction();
     QSqlQuery q(m_db);
-    q.prepare(QStringLiteral("INSERT OR REPLACE INTO shown (address, at) VALUES (:address, :at)"));
+    // `times` counts draws: one more only when it was last shown before
+    // this draw began (pages turned back and forth count once).
+    q.prepare(QStringLiteral("INSERT INTO shown (address, at, times) VALUES (:address, :at, 1)"
+                             " ON CONFLICT(address) DO UPDATE SET at = excluded.at,"
+                             " times = shown.times + (CASE WHEN shown.at < :since THEN 1 ELSE 0 END)"));
     const QString when = isoTime(at);
+    const QString since = isoTime(drawStartedAt.isValid() ? drawStartedAt : at);
     for (const QString &address : addresses) {
         q.bindValue(QStringLiteral(":address"), address);
         q.bindValue(QStringLiteral(":at"), when);
+        q.bindValue(QStringLiteral(":since"), since);
         if (!q.exec()) {
             m_error = q.lastError().text();
             m_db.rollback();

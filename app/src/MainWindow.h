@@ -111,6 +111,7 @@ public:
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
+    void closeEvent(QCloseEvent *event) override;
 
 signals:
     // The language was changed: the program opens a new window in it.
@@ -152,6 +153,8 @@ public slots:
     void synchronize();
     void editLibrary();
     void editSites();
+    // Puts a tag in HOARD's own blacklist, from a card's menu.
+    void neverShow(const QString &tag);
     void editBlacklist();
     void editClip();
     void chooseSaveFolder();

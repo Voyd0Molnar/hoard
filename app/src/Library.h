@@ -154,6 +154,13 @@ void setEndlessBoard(bool on);
 bool autoRefresh();
 void setAutoRefresh(bool on);
 
+// The window as it was closed: where it was, and the view it showed
+// ("feed", "library" or "liked").
+QByteArray windowGeometry();
+void setWindowGeometry(const QByteArray &geometry);
+QString lastView();
+void setLastView(const QString &view);
+
 // The look: "" the system's, "blairqt" whatever B.LAIR_QT uses, or the name
 // of one of B.LAIR_QT's themes.
 QString theme();

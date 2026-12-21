@@ -55,8 +55,11 @@ MainWindow *openWindow(QApplication &app, const QByteArray &geometry)
 {
     auto *window = new MainWindow(PinStore::defaultPath());
     window->setAttribute(Qt::WA_DeleteOnClose);
-    if (!geometry.isEmpty())
-        window->restoreGeometry(geometry);
+    // Where it was: the window before a change of language, or as it was
+    // closed last time.
+    const QByteArray where = geometry.isEmpty() ? Library::windowGeometry() : geometry;
+    if (!where.isEmpty())
+        window->restoreGeometry(where);
     QObject::connect(window, &MainWindow::languageChanged, &app, [&app, window]() {
         installTranslations(app, Library::effectiveLanguage());
         openWindow(app, window->saveGeometry());

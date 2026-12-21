@@ -556,26 +556,6 @@ HOARD は B.LAIR_QT のライブラリと、☰ → ライブラリ で選んだ
             <translation>コピー</translation>
         </message>
         <message>
-            <source>Copy link</source>
-            <translation>リンクをコピー</translation>
-        </message>
-        <message>
-            <source>Copy path</source>
-            <translation>パスをコピー</translation>
-        </message>
-        <message>
-            <source>Open post</source>
-            <translation>投稿を開く</translation>
-        </message>
-        <message>
-            <source>Open file</source>
-            <translation>ファイルを開く</translation>
-        </message>
-        <message>
-            <source>Open folder</source>
-            <translation>フォルダーを開く</translation>
-        </message>
-        <message>
             <source>Leave out this folder</source>
             <translation>このフォルダーを除外</translation>
         </message>
@@ -708,6 +688,42 @@ HOARD は B.LAIR_QT のライブラリと、☰ → ライブラリ で選んだ
             <translation>
                 <numerusform>Python: 新しいメッセージ %n 件</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Picture</source>
+            <translation>画像</translation>
+        </message>
+        <message>
+            <source>Link</source>
+            <translation>リンク</translation>
+        </message>
+        <message>
+            <source>Path</source>
+            <translation>パス</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>開く</translation>
+        </message>
+        <message>
+            <source>Post</source>
+            <translation>投稿</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>ファイル</translation>
+        </message>
+        <message>
+            <source>Folder</source>
+            <translation>フォルダー</translation>
+        </message>
+        <message>
+            <source>Never show</source>
+            <translation>今後表示しない</translation>
+        </message>
+        <message>
+            <source>“%1” is in the blacklist: HOARD shows and looks for no more of it</source>
+            <translation>「%1」をブラックリストに追加しました。HOARD は今後これを表示も検索もしません</translation>
         </message>
     </context>
     <context>

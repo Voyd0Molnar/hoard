@@ -51,7 +51,8 @@ class MasonryView : public QAbstractScrollArea {
     Q_OBJECT
 public:
     // The buttons of a card. The keys do the same for the card under the
-    // mouse: L, X (or Delete), S, Ctrl+C.
+    // mouse, or the one chosen with the arrows: L, X (or Delete), S, Ctrl+C;
+    // Enter is a click on it.
     enum class CardAction { Like, Hide, Save, Copy };
     Q_ENUM(CardAction)
 
@@ -78,6 +79,8 @@ public:
     static QVector<CardAction> actionsFor(const Pin &pin);
     QRect actionRect(int pinIndex, CardAction action) const;
     int hoveredPin() const { return m_hovered; }
+    // The card the arrows chose (-1 when the mouse has taken over again).
+    int selectedPin() const { return m_keySelection ? m_hovered : -1; }
 
 signals:
     void pinActivated(int pinIndex);
@@ -109,6 +112,9 @@ private:
     // What is under the mouse now: the board has moved under it.
     void hoverAgain();
     void hoverAt(const QPoint &viewportPos);
+    // The arrows: the next card that way, by where the cards are.
+    void moveSelection(int key);
+    void select(int item);
     // All of a card's buttons when the mouse is on it, else ♥ alone.
     void paintButtons(QPainter &painter, int pinIndex, bool hovered) const;
     static QString actionText(CardAction action, const Pin &pin);
@@ -124,6 +130,8 @@ private:
     int m_generation = 0;
     int m_hovered = -1;
     int m_hoveredButton = -1;
+    // The arrows chose m_hovered; the mouse takes over once it moves.
+    bool m_keySelection = false;
     // Where the mouse is over the board, when it is.
     std::optional<QPoint> m_mouse;
 };

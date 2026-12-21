@@ -212,11 +212,13 @@ def file_hash(*addresses) -> str:
 
 
 def known_hashes(db) -> set[str]:
+    """The files HOARD has, and those it dropped from the pool."""
     hashes = set()
     for file_url, local_path in db.execute("SELECT file_url, local_path FROM images"):
         h = file_hash(file_url, local_path)
         if h:
             hashes.add(h)
+    hashes.update(row[0] for row in db.execute("SELECT hash FROM dropped WHERE hash != ''"))
     return hashes
 
 
@@ -277,6 +279,66 @@ def save_preview(url: str, source: str, post_id: str, headers: dict | None = Non
         partial.replace(target)  # rename() fails on Windows when target exists
     with Image.open(target) as image:
         return target, image.width, image.height
+
+
+# The pool of suggestions not judged yet: a suggestion passed over in this
+# many draws goes, and past this many the oldest go. One shown in the last
+# day stays, as it may still be on the board.
+DROP_AFTER_DRAWS = 3
+POOL_LIMIT = 3000
+STILL_ON_THE_BOARD = 24 * 3600
+
+
+def rest_key(image_id: int, file_url: str | None, post_url: str | None) -> str:
+    """What the window rests a shown suggestion by (PinStore::restKey)."""
+    return file_hash(file_url) or post_url or f"id:{image_id}"
+
+
+def prune_pool(db, log=print, limit: int = POOL_LIMIT) -> int:
+    """Drops suggestions nobody judged: those passed over in DROP_AFTER_DRAWS
+    draws, then the oldest past `limit`. Liked, hidden and saved ones stay,
+    and copies of the library (they keep it from coming back). A dropped
+    post is remembered, by site and by file, so no search brings it back.
+    Returns how many went."""
+    since = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - STILL_ON_THE_BOARD))
+    shown = {address: (times, at) for address, at, times in db.execute("SELECT address, at, times FROM shown")}
+    rows = db.execute(
+        "SELECT id, source, post_id, file_url, post_url, thumb_path FROM images i WHERE kind = 'candidate'"
+        " AND COALESCE(local_path, '') = '' AND COALESCE(duplicate_of, 0) = 0"
+        " AND NOT EXISTS (SELECT 1 FROM feedback f WHERE f.image_id = i.id) ORDER BY added_at, id").fetchall()
+    keep, drop = [], []
+    for row in rows:
+        times, at = shown.get(rest_key(row[0], row[3], row[4]), (0, ""))
+        if at >= since:
+            keep.append(row)  # recent: on the board, perhaps
+        elif times >= DROP_AFTER_DRAWS:
+            drop.append(row)
+        else:
+            keep.append(row)
+    extra = len(keep) - limit
+    if extra > 0:
+        # The oldest first, never one shown in the last day.
+        old = [row for row in keep if shown.get(rest_key(row[0], row[3], row[4]), (0, ""))[1] < since]
+        drop += old[:extra]
+    if not drop:
+        return 0
+    thumbs = paths.thumb_dir().resolve()
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    for image_id, source, post_id, file_url, _, thumb in drop:
+        db.execute("INSERT OR REPLACE INTO dropped (source, post_id, hash, at) VALUES (?,?,?,?)",
+                   (source, post_id or "", file_hash(file_url), stamp))
+        db.execute("DELETE FROM embeddings WHERE image_id = ?", (image_id,))
+        db.execute("DELETE FROM images WHERE id = ?", (image_id,))
+        if thumb:
+            path = Path(thumb)
+            try:
+                if path.resolve().parent == thumbs:  # only HOARD's own previews
+                    path.unlink(missing_ok=True)
+            except OSError:
+                pass
+    db.commit()
+    log(f"dropped {len(drop)} suggestions nobody chose (passed over {DROP_AFTER_DRAWS} times, or the oldest)")
+    return len(drop)
 
 
 def restore_previews(db, log=print, only: set[str] | None = None) -> tuple[int, int]:
@@ -411,7 +473,9 @@ def _fetch(db, searches, per_query, ratings, blacklist_for, chosen, log, searche
         if not site_searches:
             continue
         log(f"{source.name}: searching for " + ", ".join(" ".join(s) for s in site_searches))
-        known = {row[0] for row in db.execute("SELECT post_id FROM images WHERE source = ?", (source.name,))}
+        known = {row[0] for row in db.execute("SELECT post_id FROM images WHERE source = ?"
+                                               " UNION SELECT post_id FROM dropped WHERE source = ?",
+                                               (source.name, source.name))}
         jobs.append((source, site_searches, blacklist, known))
     if not jobs:
         return 0
