@@ -120,7 +120,11 @@ MainWindow::MainWindow(const QString &databasePath, QWidget *parent)
 
     // One row on top: back, the views as one switch, a wide search, "Find
     // new" and the menu; the pictures right under it.
-    auto *toolbar = addToolBar(tr("View"));
+    // In the layout, not with addToolBar(): KDE's Breeze gives a window's
+    // own toolbars the system's title bar colours, and on a light desktop
+    // HOARD's dark themes had dark words on a dark bar. Nor with
+    // setMenuWidget(): Breeze asks for the menu bar, and that replaces it.
+    auto *toolbar = new QToolBar(tr("View"), this);
     toolbar->setObjectName(QStringLiteral("mainToolbar"));
     toolbar->setMovable(false);
     m_backButton->setText(tr("← Back"));
@@ -227,7 +231,9 @@ MainWindow::MainWindow(const QString &databasePath, QWidget *parent)
     // The board, and under it one row: the pages, more, autoscroll.
     auto *central = new QWidget(this);
     auto *layout = new QVBoxLayout(central);
-    layout->setContentsMargins(0, 8, 0, 0);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(toolbar);
+    layout->addSpacing(2);
     layout->addWidget(m_board, 1);
     auto *pagerLayout = new QHBoxLayout(m_pager);
     pagerLayout->setContentsMargins(14, 2, 14, 4);
@@ -430,10 +436,15 @@ MainWindow::MainWindow(const QString &databasePath, QWidget *parent)
 void MainWindow::buildMenu(QToolButton *button)
 {
     button->setObjectName(QStringLiteral("primaryMenu"));
-    button->setIcon(QIcon::fromTheme(QStringLiteral("open-menu-symbolic"), QIcon::fromTheme(QStringLiteral("open-menu"))));
-    if (button->icon().isNull())
-        button->setText(QStringLiteral("☰"));
+    // A letter, not the desktop's icon: that one has the colours of the
+    // desktop's theme, and was lost on HOARD's own.
+    button->setText(QStringLiteral("☰"));
+    QFont larger = button->font(); // tiny in some fonts
+    if (larger.pointSizeF() > 0)
+        larger.setPointSizeF(larger.pointSizeF() * 1.3);
+    button->setFont(larger);
     button->setToolTip(tr("Main menu"));
+    button->setAccessibleName(tr("Main menu"));
     button->setPopupMode(QToolButton::InstantPopup);
     auto *menu = new QMenu(button);
     menu->addAction(tr("Synchronise with the library"), this, &MainWindow::synchronize);

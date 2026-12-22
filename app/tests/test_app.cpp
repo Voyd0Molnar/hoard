@@ -1385,6 +1385,12 @@ void testSimplerWindow()
     check("the bar has no “Learn again”, “Refresh” or ML log", !texts.contains(QStringLiteral("Learn again"))
               && !texts.contains(QStringLiteral("Refresh")) && !texts.contains(QStringLiteral("ML log")),
           texts.join(QLatin1Char('|')));
+    // Else Breeze gives it the desktop's colours: dark on HOARD's dark themes.
+    check("the bar is not one of the window's own toolbars", toolbar->isVisibleTo(window.get())
+              && window->toolBarArea(toolbar) == Qt::NoToolBarArea);
+    auto *mainMenu = window->findChild<QToolButton *>(QStringLiteral("primaryMenu"));
+    check("the menu's sign is a letter in HOARD's colours, not the desktop's icon",
+          mainMenu && mainMenu->icon().isNull() && !mainMenu->text().isEmpty());
     auto *feedButton = window->findChild<QToolButton *>(QStringLiteral("viewFeed"));
     auto *libraryButton = window->findChild<QToolButton *>(QStringLiteral("viewLibrary"));
     auto *context = window->findChild<QToolButton *>(QStringLiteral("viewContext"));
