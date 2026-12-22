@@ -34,6 +34,14 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.9.3" date="2026-12-22">
+      <description>
+        <p>Hidden pictures can be looked at and brought back, and "Never
+        show" can be undone. HOARD keeps a weekly copy of its database.
+        Learning is up to five times faster, and the same pictures always
+        teach it the same taste.</p>
+      </description>
+    </release>
     <release version="0.9.2" date="2026-12-21">
       <description>
         <p>The window opens where it was closed. The arrow keys choose a
