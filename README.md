@@ -1,5 +1,3 @@
-
-
 # HOARD
 
 Heuristic Offline Affinity & Recommendation Deck.
@@ -10,9 +8,16 @@ It learns from images you already have, fetches new ones from boorus and adjusts
 
 ![The feed](docs/screenshot-feed.webp)
 
-![The library](docs/screenshot-library.webp)
-
-<img src="docs/screenshot-card.png" width="260" alt="A card: hide, save, copy, and the heart that is always in its corner">
+<table>
+  <tr>
+    <td width="50%"><img src="docs/like.gif" alt="Five likes among similar pictures, then a new order with more of that kind"><br><b>♥ and ✕ teach it.</b> It learns in the background (the wait is cut here).</td>
+    <td width="50%"><img src="docs/similar.gif" alt="A click on a picture shows similar ones"><br><b>A click</b> shows more like it.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/keyboard.gif" alt="Choosing pictures with the arrow keys"><br><b>Works from the keyboard:</b> arrows, <code>L</code>, <code>X</code>, <code>S</code>, <code>Enter</code>.</td>
+    <td width="50%"><img src="docs/never-show.gif" alt="Never show takes a tag off the board, Undo brings it back"><br><b>Never show</b> blocks a tag, <b>Undo</b> takes it back.</td>
+  </tr>
+</table>
 
 ## Features
 
@@ -21,10 +26,28 @@ It learns from images you already have, fetches new ones from boorus and adjusts
 - Likes, dislikes and preference learning.
 - Multiple interests instead of a single recommendation profile.
 - Duplicate detection across sources.
+- Tag blacklist; hidden pictures can be brought back.
 - Custom sources and Python plugins compatible with B.LAIR_QT.
 - Shared library with B.LAIR_QT or standalone local folders.
 - Native Qt6 GUI, masonry layout, pagination, infinite scrolling and autoscroll.
-- EN, PL, DE, DA, RU.
+- EN, PL, DE, DA, RU, ZH, JA.
+
+## Packages
+
+Arch, Debian 13, Ubuntu 24.04 and 26.04, Fedora 43 and 44, Windows: [Releases](https://github.com/Voyd0Molnar/hoard/releases).
+
+Windows: a portable zip. It needs Python 3 from python.org with
+`py -3 -m pip install numpy pillow`; README.txt inside says the rest.
+
+Arch: the packages are signed, so `pacman -U` can also take a release's
+address. Once per computer, trust the key they are signed with
+(fingerprint `8E5BE1576DAA07CFFBE4FE66BCFC9EF7CA9E68B7`):
+
+```bash
+curl -LO https://raw.githubusercontent.com/Voyd0Molnar/hoard/main/packaging/re-v0-packages.asc
+sudo pacman-key --add re-v0-packages.asc
+sudo pacman-key --lsign-key 8E5BE1576DAA07CFFBE4FE66BCFC9EF7CA9E68B7
+```
 
 ## Implementation
 
@@ -52,23 +75,6 @@ Requires PyTorch and a one-time 338 MB model download. CPU inference is supporte
 - Shimmie
 - Szurubooru
 - Custom Python plugins
-
-## Packages
-
-Arch, Debian 13, Ubuntu 24.04 and 26.04, Fedora 43 and 44, Windows: [Releases](https://github.com/Voyd0Molnar/hoard/releases).
-
-Windows: a portable zip. It needs Python 3 from python.org with
-`py -3 -m pip install numpy pillow`; README.txt inside says the rest.
-
-Arch: the packages are signed, so `pacman -U` can also take a release's
-address. Once per computer, trust the key they are signed with
-(fingerprint `8E5BE1576DAA07CFFBE4FE66BCFC9EF7CA9E68B7`):
-
-```bash
-curl -LO https://raw.githubusercontent.com/Voyd0Molnar/hoard/main/packaging/re-v0-packages.asc
-sudo pacman-key --add re-v0-packages.asc
-sudo pacman-key --lsign-key 8E5BE1576DAA07CFFBE4FE66BCFC9EF7CA9E68B7
-```
 
 ## Build
 
@@ -110,7 +116,9 @@ Flatpak manifest is also provided, currently untested.
 ~/.cache/hoard/
 ```
 
-Everything related to preference learning is stored and processed locally. Network access is used for fetching images, searching sources, retrieving tag statistics from Danbooru and downloading optional CLIP assets.
+The database is copied once a week to `hoard.sqlite3.backup`, beside it.
+
+Everything related to preference learning is stored and processed locally. Network access is used for fetching images (previews missing from the cache at the start too), searching sources, retrieving tag statistics from Danbooru and downloading optional CLIP assets.
 
 Site credentials are stored locally in plaintext with restricted permissions. Python plugins run with your permissions.
 

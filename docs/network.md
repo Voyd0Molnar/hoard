@@ -2,7 +2,8 @@
 
 # What goes over the network
 
-Nothing at all until you search: the start only reads the library.
+Nothing until you search, with one exception: at the start HOARD fetches the
+suggestions' previews that are gone from the cache, from the chosen sites.
 
 - **Find new** and **Look on the sites** search the ticked sites for tags - your
   most typical ones, tags near them, or the tag or description's tags you
