@@ -47,7 +47,7 @@ class TagNet:
     def picture_vector(self, tags: list[str]) -> np.ndarray | None:
         """A picture in tag space: its tags' vectors, the rarer weighing more."""
         where = self.index()
-        rows = [where[t] for t in set(tags) if t in where]
+        rows = sorted(where[t] for t in set(tags) if t in where)
         if not rows:
             return None
         total = self.counts.max() + 1
@@ -288,7 +288,7 @@ def guess_tags(query: np.ndarray, tagged: np.ndarray, tagged_tags: list[list[str
         weights /= weights.sum()
         score = Counter()
         for w, i in zip(weights, near):
-            for tag in set(tagged_tags[i]):
+            for tag in sorted(set(tagged_tags[i])):
                 if usable(tag):
                     score[tag] += float(w)
         tags = [t for t, v in score.most_common(most) if v >= min_share]
@@ -341,7 +341,9 @@ def tag_space(documents: dict[int, list[str]], most: int = 2048, min_count: int 
     it predicted taste worse on held-out pictures (AUC 0.75-0.83 against
     0.85). Pictures without such tags get no vector."""
     counts = Counter(t for tags in documents.values() for t in set(tags) if usable(t))
-    vocabulary = [t for t, n in counts.most_common(most) if n >= min_count]
+    # Ties by name: a set's order changes from run to run, and with it which
+    # of the equally frequent tags make the cut - and so the taste.
+    vocabulary = [t for t in sorted(counts, key=lambda t: (-counts[t], t))[:most] if counts[t] >= min_count]
     where = {t: i for i, t in enumerate(vocabulary)}
     pictures = len(documents)
     idf = np.array([math.log((1 + pictures) / (1 + counts[t])) + 1.0 for t in vocabulary], dtype=np.float32)

@@ -230,7 +230,8 @@ def distinctive_tags(kept_tags: list[list[str]], site_counts: dict[str, int], bl
     counts (the site could not be asked) the most frequent tags are taken."""
     kept = Counter(t for tags in kept_tags for t in set(tags))
     if not site_counts:
-        common = [t for t, c in kept.most_common() if c >= minimum and t.lower() not in blacklist]
+        common = [t for t in sorted(kept, key=lambda t: (-kept[t], t))
+                  if kept[t] >= minimum and t.lower() not in blacklist]
         return common[:limit]
     total = max(site_counts.values(), default=1) * 10
     scored = []

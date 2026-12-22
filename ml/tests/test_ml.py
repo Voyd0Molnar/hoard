@@ -18,6 +18,7 @@ import json
 import os
 import pickle
 import sqlite3
+import subprocess
 import time
 import urllib.error
 import sys
@@ -912,6 +913,26 @@ class Booru(TempEnv):
             added = boorus.fetch_candidates(self.db, 4, 2, {"g"}, lambda _: set(), [DANBOORU], log=lambda _: None)
         self.assertEqual(added, 2)
         self.assertTrue(any("page=2" in u for u in requested))
+
+
+class EveryRunTheSame(unittest.TestCase):
+    def test_ties_do_not_follow_the_order_of_sets(self):
+        script = """
+import hashlib, numpy as np
+from hoard_ml import boorus, tagnet
+docs = {i: [f"tag{(i * k) % 40}" for k in range(1, 6)] for i in range(60)}
+words, vectors = tagnet.tag_space(docs, most=12)
+near = np.eye(8, dtype=np.float32)[:, :4] + 0.5
+guess = tagnet.guess_tags(near[:2], near, [docs[i] for i in range(8)], min_share=0.0, most=6)
+net = tagnet.build(list(docs.values()), dim=4)
+print(words, guess, boorus.distinctive_tags(list(docs.values()), {}, set(), 9),
+      hashlib.sha256(b"".join(v.tobytes() for v in vectors.values())
+                     + net.picture_vector(docs[7]).tobytes()).hexdigest())
+"""
+        said = {subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True,
+                               cwd=Path(__file__).parents[1],
+                               env={**os.environ, "PYTHONHASHSEED": str(seed)}).stdout for seed in range(4)}
+        self.assertEqual(len(said), 1)
 
 
 class MostlyEmpty(unittest.TestCase):
