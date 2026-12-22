@@ -47,6 +47,7 @@
 #include <QLabel>
 #include <QLayout>
 #include <QAction>
+#include <QLineEdit>
 #include <QImage>
 #include <QSqlDatabase>
 #include <QSqlError>
@@ -1388,6 +1389,24 @@ void testSimplerWindow()
     // Else Breeze gives it the desktop's colours: dark on HOARD's dark themes.
     check("the bar is not one of the window's own toolbars", toolbar->isVisibleTo(window.get())
               && window->toolBarArea(toolbar) == Qt::NoToolBarArea);
+    auto *box = window->findChild<QLineEdit *>(QStringLiteral("searchBox"));
+    auto *clear = window->findChild<QAction *>(QStringLiteral("clearSearch"));
+    const bool hiddenWhenEmpty = clear && !clear->isVisible();
+    box->setText(QStringLiteral("rain"));
+    const bool shownWithText = clear && clear->isVisible();
+    // Its strokes are in the text's colour, whatever the theme.
+    const QPalette before = QApplication::palette();
+    bool coloured = clear != nullptr;
+    for (const QColor &colour : {QColor(250, 240, 230), QColor(20, 30, 40)}) {
+        QPalette palette = before;
+        palette.setColor(QPalette::Text, colour);
+        QApplication::setPalette(palette);
+        coloured = coloured && clear->icon().pixmap(QSize(32, 32), 1.0).toImage().pixelColor(16, 16).rgb() == colour.rgb();
+    }
+    QApplication::setPalette(before);
+    clear->trigger();
+    check("the cross in the search box: with text only, in the theme's colour, and it clears",
+          hiddenWhenEmpty && shownWithText && coloured && box->text().isEmpty() && !clear->isVisible());
     auto *mainMenu = window->findChild<QToolButton *>(QStringLiteral("primaryMenu"));
     check("the menu's sign is a letter in HOARD's colours, not the desktop's icon",
           mainMenu && mainMenu->icon().isNull() && !mainMenu->text().isEmpty());

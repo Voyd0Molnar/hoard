@@ -28,6 +28,8 @@
 #include <QHBoxLayout>
 #include <QHash>
 #include <QIcon>
+#include <QIconEngine>
+#include <QPainter>
 #include <QImageReader>
 #include <QLabel>
 #include <QLineEdit>
@@ -84,6 +86,33 @@ bool keepsTheView(const QStringList &arguments)
     return command == QLatin1String("save") || command == QLatin1String("original")
         || command == QLatin1String("describe") || command == QLatin1String("fetch-vocab");
 }
+
+// The cross that clears the search box, drawn in the text's colour of the
+// moment: the desktop's icon has its own, and was lost on HOARD's themes.
+class CrossIcon : public QIconEngine {
+public:
+    void paint(QPainter *painter, const QRect &rect, QIcon::Mode, QIcon::State) override
+    {
+        const double side = std::min(rect.width(), rect.height());
+        const double arm = side * 0.22;
+        const QPointF middle = QRectF(rect).center();
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setPen(QPen(QApplication::palette().color(QPalette::Text), side * 0.1, Qt::SolidLine, Qt::RoundCap));
+        painter->drawLine(middle + QPointF(-arm, -arm), middle + QPointF(arm, arm));
+        painter->drawLine(middle + QPointF(-arm, arm), middle + QPointF(arm, -arm));
+        painter->restore();
+    }
+    QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State state) override
+    {
+        QPixmap picture(size);
+        picture.fill(Qt::transparent);
+        QPainter painter(&picture);
+        paint(&painter, QRect(QPoint(0, 0), size), mode, state);
+        return picture;
+    }
+    QIconEngine *clone() const override { return new CrossIcon(*this); }
+};
 
 } // namespace
 
@@ -173,7 +202,12 @@ MainWindow::MainWindow(const QString &databasePath, QWidget *parent)
     m_searchBox->setPlaceholderText(tr("Describe a picture…"));
     m_searchBox->setToolTip(tr("Finds the pictures that fit a description, among your library and the suggestions. "
                                "CLIP understands English best: “a girl reading in the rain”. (Ctrl+F)"));
-    m_searchBox->setClearButtonEnabled(true);
+    auto *clearSearch = m_searchBox->addAction(QIcon(new CrossIcon), QLineEdit::TrailingPosition);
+    clearSearch->setObjectName(QStringLiteral("clearSearch"));
+    clearSearch->setVisible(false);
+    connect(clearSearch, &QAction::triggered, m_searchBox, &QLineEdit::clear);
+    connect(m_searchBox, &QLineEdit::textChanged, clearSearch,
+            [clearSearch](const QString &text) { clearSearch->setVisible(!text.isEmpty()); });
     m_searchBox->setMinimumWidth(260);
     m_searchBox->setMaximumWidth(560);
     m_searchBox->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);

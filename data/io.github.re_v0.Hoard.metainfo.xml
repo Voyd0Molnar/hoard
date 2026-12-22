@@ -34,6 +34,13 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.9.4" date="2026-12-22">
+      <description>
+        <p>On KDE the bar on top keeps the colours of HOARD's theme: with a
+        light desktop its words were dark on dark. The menu's sign and the
+        cross in the search box follow the theme too.</p>
+      </description>
+    </release>
     <release version="0.9.3" date="2026-12-22">
       <description>
         <p>Hidden pictures can be looked at and brought back, and "Never
