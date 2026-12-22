@@ -64,7 +64,12 @@ would rewrite every line.
 
 ## Data
 
-- Database: `~/.local/share/hoard/hoard.sqlite3` (`HOARD_DB` overrides)
+- Database: `~/.local/share/hoard/hoard.sqlite3` (`HOARD_DB` overrides).
+  Its copy, `hoard.sqlite3.backup` beside it, is made once a week and
+  before a newer HOARD changes the tables; to go back to it, close HOARD
+  and copy it over `hoard.sqlite3` (and delete `hoard.sqlite3-wal` and
+  `-shm`). A database that has shrunk by half leaves the fuller copy as
+  `hoard.sqlite3.backup-fuller`
 - Model, previews and fetched originals: `~/.cache/hoard/` (`HOARD_CACHE` overrides)
 - Settings and HOARD's own sites: `~/.config/hoard/`
 - B.LAIR_QT's settings are only read; its library database is written only

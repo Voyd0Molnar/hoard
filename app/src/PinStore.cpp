@@ -20,6 +20,7 @@
 #include <QUuid>
 #include <array>
 #include <cstring>
+#include <filesystem>
 
 namespace {
 
@@ -54,6 +55,7 @@ QStringList schemaStatements()
 
 // How long shown addresses are kept: longer than any suggestion rests.
 constexpr int kShownKeptDays = 180;
+constexpr int kBackupDays = 7;
 
 QString isoTime(const QDateTime &at)
 {
@@ -82,6 +84,66 @@ QString PinStore::defaultPath()
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/hoard.sqlite3");
 }
 
+namespace {
+
+// The version schema.sql brings a database to.
+int schemaVersion()
+{
+    static const QRegularExpression line(QStringLiteral("PRAGMA\\s+user_version\\s*=\\s*(\\d+)"));
+    return line.match(schemaStatements().join(QLatin1Char('\n'))).captured(1).toInt();
+}
+
+bool moveOver(const QString &from, const QString &to)
+{
+    std::error_code error; // unlike QFile::rename, over what is there
+    std::filesystem::rename(std::filesystem::path(from.toStdU16String()), std::filesystem::path(to.toStdU16String()), error);
+    return !error;
+}
+
+// Likes, hides and the taste are in this one file: a copy beside it, once a
+// week and before a newer HOARD changes its tables. A copy that cannot be
+// made (a full disk, a damaged file) leaves the last good one, and does not
+// keep HOARD from starting.
+void keepBackup(QSqlDatabase &db, const QString &path)
+{
+    QSqlQuery q(db);
+    const int version = q.exec(QStringLiteral("PRAGMA user_version")) && q.next() ? q.value(0).toInt() : 0;
+    // A new or emptied database is nothing to keep.
+    if (version == 0 || !q.exec(QStringLiteral("SELECT EXISTS (SELECT 1 FROM images)")) || !q.next() || !q.value(0).toBool())
+        return;
+    q.finish();
+    const QString backup = PinStore::backupPath(path);
+    const QFileInfo last(backup);
+    if (last.exists() && version >= schemaVersion()
+        && std::abs(last.lastModified().daysTo(QDateTime::currentDateTime())) < kBackupDays)
+        return;
+    // Its own name in every HOARD, as two may start at once; what one that
+    // was killed left behind goes after a day.
+    const QFileInfoList left = last.dir().entryInfoList({last.fileName() + QStringLiteral(".part-*")}, QDir::Files);
+    for (const QFileInfo &file : left) {
+        if (file.lastModified().secsTo(QDateTime::currentDateTime()) > 24 * 3600)
+            QFile::remove(file.filePath());
+    }
+    const QString part = backup + QStringLiteral(".part-") + QUuid::createUuid().toString(QUuid::Id128);
+    // SQLite's own copy: whole even while Python writes.
+    QString quoted = part;
+    quoted.replace(QLatin1Char('\''), QLatin1String("''"));
+    if (!q.exec(QStringLiteral("VACUUM INTO '%1'").arg(quoted))) {
+        qWarning("HOARD: no backup of the database: %s", qPrintable(q.lastError().text()));
+        QFile::remove(part);
+        return;
+    }
+    // Much less than the last time: something was lost, or begun anew. The
+    // fuller copy is put aside instead of written over.
+    const QString fuller = backup + QStringLiteral("-fuller");
+    if (last.exists() && QFileInfo(part).size() < last.size() / 2 && last.size() > QFileInfo(fuller).size())
+        moveOver(backup, fuller);
+    if (!moveOver(part, backup))
+        QFile::remove(part);
+}
+
+} // namespace
+
 bool PinStore::open(const QString &path)
 {
     QDir().mkpath(QFileInfo(path).absolutePath());
@@ -93,6 +155,7 @@ bool PinStore::open(const QString &path)
         m_error = m_db.lastError().text();
         return false;
     }
+    keepBackup(m_db, path);
     QSqlQuery q(m_db);
     const QStringList statements = schemaStatements();
     if (statements.isEmpty()) {
@@ -297,6 +360,16 @@ QString PinStore::restKey(const QString &fileUrl, const QString &postUrl, qint64
     if (!postUrl.isEmpty())
         return postUrl;
     return QStringLiteral("id:") + QString::number(id);
+}
+
+QVector<qint64> PinStore::hiddenIds() const
+{
+    QVector<qint64> ids;
+    QSqlQuery q(m_db);
+    q.exec(QStringLiteral("SELECT image_id FROM feedback WHERE verdict < 0 ORDER BY at DESC, rowid DESC"));
+    while (q.next())
+        ids.append(q.value(0).toLongLong());
+    return ids;
 }
 
 bool PinStore::countSeen(const QStringList &addresses)

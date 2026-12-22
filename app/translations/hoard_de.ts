@@ -739,6 +739,22 @@ HOARD nimmt Bilder aus der Bibliothek von B.LAIR_QT und den Ordnern, die du unte
             <source>This suggestion is no longer in the pool.</source>
             <translation>Dieser Vorschlag ist nicht mehr im Pool.</translation>
         </message>
+        <message>
+            <source>Hidden pictures</source>
+            <translation>Ausgeblendete Bilder</translation>
+        </message>
+        <message>
+            <source>Hidden</source>
+            <translation>Ausgeblendet</translation>
+        </message>
+        <message>
+            <source>Nothing is hidden.</source>
+            <translation>Nichts ist ausgeblendet.</translation>
+        </message>
+        <message>
+            <source>What you have hidden, the latest first; ✕ brings a picture back</source>
+            <translation>Was Sie ausgeblendet haben, das Neueste zuerst; ✕ holt ein Bild zurück</translation>
+        </message>
     </context>
     <context>
         <name>MasonryView</name>
@@ -773,6 +789,10 @@ HOARD nimmt Bilder aus der Bibliothek von B.LAIR_QT und den Ordnern, die du unte
         <message>
             <source>yours</source>
             <translation>deins</translation>
+        </message>
+        <message>
+            <source>Show again (X)</source>
+            <translation>Wieder zeigen (X)</translation>
         </message>
     </context>
     <context>

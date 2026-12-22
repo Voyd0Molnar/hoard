@@ -65,6 +65,10 @@ public:
     // When each address was last shown on the board.
     const QHash<QString, QDateTime> &shown() const { return m_shown; }
     bool markShown(const QStringList &addresses, const QDateTime &at);
+    // What was hidden, the latest first.
+    QVector<qint64> hiddenIds() const;
+    // The copy kept beside the database (open() makes it).
+    static QString backupPath(const QString &path) { return path + QStringLiteral(".backup"); }
     // One draw more in which these were in sight (boorus.py prune_pool).
     bool countSeen(const QStringList &addresses);
     // Verdicts said since the taste model was last trained (all of them

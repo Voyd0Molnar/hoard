@@ -729,6 +729,22 @@ HOARD 从 B.LAIR_QT 的图库以及你在 ☰ → 图库 中选择的文件夹�
             <source>This suggestion is no longer in the pool.</source>
             <translation>该推荐已不在推荐池中。</translation>
         </message>
+        <message>
+            <source>Hidden pictures</source>
+            <translation>已隐藏的图片</translation>
+        </message>
+        <message>
+            <source>Hidden</source>
+            <translation>已隐藏</translation>
+        </message>
+        <message>
+            <source>Nothing is hidden.</source>
+            <translation>没有隐藏的图片。</translation>
+        </message>
+        <message>
+            <source>What you have hidden, the latest first; ✕ brings a picture back</source>
+            <translation>你隐藏的图片，最新的在前；✕ 可恢复图片</translation>
+        </message>
     </context>
     <context>
         <name>MasonryView</name>
@@ -763,6 +779,10 @@ HOARD 从 B.LAIR_QT 的图库以及你在 ☰ → 图库 中选择的文件夹�
         <message>
             <source>yours</source>
             <translation>已拥有</translation>
+        </message>
+        <message>
+            <source>Show again (X)</source>
+            <translation>重新显示 (X)</translation>
         </message>
     </context>
     <context>

@@ -440,6 +440,7 @@ void MainWindow::buildMenu(QToolButton *button)
     menu->addAction(tr("Library…"), this, &MainWindow::editLibrary);
     menu->addAction(tr("Sites…"), this, &MainWindow::editSites);
     menu->addAction(tr("Blacklist…"), this, &MainWindow::editBlacklist);
+    menu->addAction(tr("Hidden pictures"), this, &MainWindow::showHidden)->setObjectName(QStringLiteral("hiddenAction"));
     menu->addAction(tr("CLIP add-on…"), this, &MainWindow::editClip);
     menu->addAction(tr("Folder for saved pictures…"), this, &MainWindow::chooseSaveFolder);
     QAction *saveToBlairqt = menu->addAction(tr("Save into B.LAIR_QT's download folder"), this, [this]() {
@@ -535,11 +536,11 @@ void MainWindow::firstStart()
         commands.append({QStringLiteral("mark-copies")});
     }
     // Suggestions' pictures gone from the cache (it may be emptied): back
-    // from the chosen sites, and on the board again once they are. Hidden
-    // ones and copies are never shown, and need none.
+    // from the chosen sites, and on the board again once they are. Copies
+    // are never shown, and need none.
     const QStringList chosen = Library::suggestFrom();
     const auto lost = [&chosen](const Pin &pin) {
-        return !pin.isLibrary() && pin.pictureMissing && !pin.thumbPath.isEmpty() && pin.verdict >= 0 && !pin.isCopy()
+        return !pin.isLibrary() && pin.pictureMissing && !pin.thumbPath.isEmpty() && !pin.isCopy()
             && chosen.contains(pin.source);
     };
     if (std::any_of(m_store.pins().begin(), m_store.pins().end(), lost)) {
@@ -684,15 +685,15 @@ void MainWindow::editBlacklist()
 void MainWindow::neverShow(const QString &tag)
 {
     QStringList own = Library::ownBlacklist();
-    if (!own.contains(tag, Qt::CaseInsensitive)) {
-        own.append(tag);
-        Library::setOwnBlacklist(own);
-    }
+    if (own.contains(tag, Qt::CaseInsensitive))
+        return;
+    own.append(tag);
+    Library::setOwnBlacklist(own);
     m_blacklist = Ranker::loadBlacklist(Library::ownBlacklist());
     // Its pictures leave the board now, and the user stays where they were.
-    // The library and what is liked show everything, and "Similar" keeps
+    // The library, what is liked and what is hidden show everything, and "Similar" keeps
     // the picture it is about.
-    if (m_view.mode != Mode::Library && m_view.mode != Mode::Liked) {
+    if (m_view.mode != Mode::Library && m_view.mode != Mode::Liked && m_view.mode != Mode::Hidden) {
         const int scroll = m_board->verticalScrollBar()->value();
         QVector<int> left;
         int from = 0;
@@ -714,7 +715,10 @@ void MainWindow::neverShow(const QString &tag)
             m_board->verticalScrollBar()->setValue(scroll);
         }
     }
-    statusBar()->showMessage(tr("“%1” is in the blacklist: HOARD shows and looks for no more of it").arg(tag));
+    // One click can take half the board ("1girl"): so can one back.
+    m_undoId = 0;
+    m_undoTag = tag;
+    offerUndo(tr("“%1” is in the blacklist: HOARD shows and looks for no more of it").arg(tag));
 }
 
 void MainWindow::chooseSaveFolder()
@@ -814,6 +818,14 @@ void MainWindow::display(const View &view, bool remember)
                 items.append(i);
         }
         m_emptyText = tr("Nothing liked yet. Point at a picture and click ♥ (or press L).");
+        break;
+    case Mode::Hidden:
+        // Without its picture too: whatever is hidden can be brought back.
+        for (const qint64 id : m_store.hiddenIds()) {
+            if (const int index = m_store.indexOfId(id); index >= 0)
+                items.append(index);
+        }
+        m_emptyText = tr("Nothing is hidden.");
         break;
     case Mode::Similar: {
         const Pin &pin = pins.at(view.pin);
@@ -970,6 +982,9 @@ void MainWindow::updateViewSwitch()
         break;
     case Mode::Tag:
         context = tr("Tag: %1").arg(m_view.query);
+        break;
+    case Mode::Hidden:
+        context = tr("Hidden");
         break;
     default:
         break;
@@ -1198,6 +1213,9 @@ void MainWindow::showStatus()
     case Mode::Liked:
         statusBar()->showMessage(tr("%n liked", nullptr, total));
         break;
+    case Mode::Hidden:
+        statusBar()->showMessage(tr("What you have hidden, the latest first; ✕ brings a picture back"));
+        break;
     case Mode::Similar:
         statusBar()->showMessage(tr("First the picture you clicked, then the most alike; every fifth is of the same "
                                     "kind but further away"));
@@ -1246,6 +1264,7 @@ void MainWindow::rememberWindow() const
 
 void MainWindow::showFeed() { display({Mode::Feed, -1, 0, 0, {}, 0}, true); }
 void MainWindow::showLibrary() { display({Mode::Library, -1, 0, 0, {}, 0}, true); }
+void MainWindow::showHidden() { display({Mode::Hidden, -1, 0, 0, {}, 0}, true); }
 void MainWindow::showLiked() { display({Mode::Liked, -1, 0, 0, {}, 0}, true); }
 
 void MainWindow::showSimilar(int pinIndex)
@@ -1504,7 +1523,7 @@ void MainWindow::act(int pinIndex, MasonryView::CardAction action)
         judge(pinIndex, pin.verdict > 0 ? 0 : 1);
         break;
     case MasonryView::CardAction::Hide:
-        judge(pinIndex, -1);
+        judge(pinIndex, m_store.pins().at(pinIndex).verdict < 0 ? 0 : -1);
         break;
     case MasonryView::CardAction::Save:
         save(pinIndex);
@@ -1529,7 +1548,8 @@ void MainWindow::judge(int pinIndex, int verdict)
         return;
     }
     // "Not for me" leaves every view but the library; the rest just redraws.
-    const bool leaves = (verdict < 0 && !m_store.pins().at(pinIndex).isLibrary())
+    const bool leaves = (m_view.mode == Mode::Hidden && verdict >= 0)
+        || (m_view.mode != Mode::Hidden && verdict < 0 && !m_store.pins().at(pinIndex).isLibrary())
         || (verdict <= 0 && m_view.mode == Mode::Liked);
     if (leaves) {
         const qsizetype at = m_allItems.indexOf(pinIndex);
@@ -1543,11 +1563,12 @@ void MainWindow::judge(int pinIndex, int verdict)
         m_board->refreshPin(pinIndex);
     }
     if (verdict < 0) {
+        m_undoTag.clear();
         m_undoId = m_store.pins().at(pinIndex).id;
         m_undoVerdict = before;
         offerUndo(tr("Hidden."));
     } else {
-        statusBar()->showMessage(verdict > 0 ? tr("Liked.") : tr("Taken back."), 4000);
+        statusBar()->showMessage(verdict > 0 ? tr("Liked.") : before < 0 ? tr("It is back.") : tr("Taken back."), 4000);
     }
     // The model learns it by itself: after a few more, or in a quiet moment.
     if (verdict != 0 && ++m_untrained >= kTrainAfterVerdicts)
@@ -1589,15 +1610,25 @@ void MainWindow::offerUndo(const QString &message)
 
 void MainWindow::undo()
 {
-    if (!m_undoId || m_undoButton->isHidden())
+    if ((!m_undoId && m_undoTag.isEmpty()) || m_undoButton->isHidden())
         return;
     m_undoButton->hide();
     m_undoTimer->stop();
     const qint64 id = m_undoId;
+    const QString tag = m_undoTag;
     m_undoId = 0;
-    const int index = m_store.indexOfId(id);
-    if (index < 0 || !m_store.setVerdict(index, m_undoVerdict))
-        return;
+    m_undoTag.clear();
+    const int scroll = m_board->verticalScrollBar()->value();
+    if (!tag.isEmpty()) {
+        QStringList own = Library::ownBlacklist();
+        own.removeAll(tag.trimmed().toLower());
+        Library::setOwnBlacklist(own);
+        m_blacklist = Ranker::loadBlacklist(own);
+    } else {
+        const int index = m_store.indexOfId(id);
+        if (index < 0 || !m_store.setVerdict(index, m_undoVerdict))
+            return;
+    }
     // Back where it was: worked out again, on the same page, history kept.
     const QVector<View> history = m_history;
     m_store.reload();
@@ -1607,6 +1638,7 @@ void MainWindow::undo()
     display(view, false);
     m_history = history;
     rebindHistory();
+    m_board->verticalScrollBar()->setValue(scroll);
     statusBar()->showMessage(tr("It is back."));
 }
 

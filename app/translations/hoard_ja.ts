@@ -729,6 +729,22 @@ HOARD は B.LAIR_QT のライブラリと、☰ → ライブラリ で選んだ
             <source>This suggestion is no longer in the pool.</source>
             <translation>この候補はもうプールにありません。</translation>
         </message>
+        <message>
+            <source>Hidden pictures</source>
+            <translation>非表示にした画像</translation>
+        </message>
+        <message>
+            <source>Hidden</source>
+            <translation>非表示</translation>
+        </message>
+        <message>
+            <source>Nothing is hidden.</source>
+            <translation>非表示の画像はありません。</translation>
+        </message>
+        <message>
+            <source>What you have hidden, the latest first; ✕ brings a picture back</source>
+            <translation>非表示にした画像（新しい順）。✕ で元に戻します</translation>
+        </message>
     </context>
     <context>
         <name>MasonryView</name>
@@ -763,6 +779,10 @@ HOARD は B.LAIR_QT のライブラリと、☰ → ライブラリ で選んだ
         <message>
             <source>yours</source>
             <translation>所持</translation>
+        </message>
+        <message>
+            <source>Show again (X)</source>
+            <translation>再び表示 (X)</translation>
         </message>
     </context>
     <context>

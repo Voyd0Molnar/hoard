@@ -356,7 +356,7 @@ def prune_pool(db, log=print, limit: int = POOL_LIMIT) -> int:
 def restore_previews(db, log=print, only: set[str] | None = None) -> tuple[int, int]:
     """The suggestions' pictures gone from the cache - a cache may be emptied
     at any time - fetched again from where they came, by the address kept
-    with each post. Only what the board can show (not hidden, not a copy),
+    with each post. Only what a view can show (not a copy),
     only from the sites in `only` when given. Each site is asked in turn,
     as politely as a search; the sites side by side. A picture the site no
     longer has (404, 410) is given up: its post stays off the board and is
@@ -365,8 +365,7 @@ def restore_previews(db, log=print, only: set[str] | None = None) -> tuple[int, 
     for image_id, source, post_id, thumb, meta in db.execute(
             "SELECT id, source, post_id, thumb_path, meta FROM images"
             " WHERE kind = 'candidate' AND thumb_path IS NOT NULL AND thumb_path != ''"
-            " AND COALESCE(duplicate_of, 0) = 0"
-            " AND id NOT IN (SELECT image_id FROM feedback WHERE verdict = -1)"):
+            " AND COALESCE(duplicate_of, 0) = 0"):
         if (only is not None and source not in only) or Path(thumb).exists():
             continue
         try:

@@ -739,6 +739,22 @@ HOARD tager billeder fra B.LAIR_QTs bibliotek og de mapper, du vælger under ☰
             <source>This suggestion is no longer in the pool.</source>
             <translation>Forslaget er ikke længere i puljen.</translation>
         </message>
+        <message>
+            <source>Hidden pictures</source>
+            <translation>Skjulte billeder</translation>
+        </message>
+        <message>
+            <source>Hidden</source>
+            <translation>Skjulte</translation>
+        </message>
+        <message>
+            <source>Nothing is hidden.</source>
+            <translation>Intet er skjult.</translation>
+        </message>
+        <message>
+            <source>What you have hidden, the latest first; ✕ brings a picture back</source>
+            <translation>Det du har skjult, det nyeste først; ✕ henter et billede tilbage</translation>
+        </message>
     </context>
     <context>
         <name>MasonryView</name>
@@ -773,6 +789,10 @@ HOARD tager billeder fra B.LAIR_QTs bibliotek og de mapper, du vælger under ☰
         <message>
             <source>yours</source>
             <translation>dit</translation>
+        </message>
+        <message>
+            <source>Show again (X)</source>
+            <translation>Vis igen (X)</translation>
         </message>
     </context>
     <context>

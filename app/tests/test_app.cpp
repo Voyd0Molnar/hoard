@@ -55,6 +55,8 @@
 #include <QTemporaryDir>
 #include <QUuid>
 #include <algorithm>
+#include <atomic>
+#include <thread>
 #include <array>
 #include <memory>
 #include <cmath>
@@ -2096,6 +2098,170 @@ void testBreakingItAgain()
     QFile::remove(Library::settingsPath());
 }
 
+void testSafetyNets()
+{
+    begin("The backup, the hidden pictures, undoing Never show");
+    QFile::remove(Library::settingsPath());
+    QTemporaryDir root;
+    QDir(root.path()).mkpath(QStringLiteral("it's here"));
+    const QString path = root.filePath(QStringLiteral("it's here/hoard.sqlite3"));
+    const QString backup = PinStore::backupPath(path);
+    const auto sql = [](const QString &file, const QString &statement) {
+        QVariant first;
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("aside"));
+            db.setDatabaseName(file);
+            db.open();
+            QSqlQuery q(db);
+            if (!q.exec(statement))
+                check("test statement", false, q.lastError().text());
+            first = q.next() ? q.value(0) : QVariant();
+        }
+        QSqlDatabase::removeDatabase(QStringLiteral("aside"));
+        return first;
+    };
+    const auto open = [&path]() {
+        PinStore store;
+        return store.open(path);
+    };
+    const auto age = [&backup](int days) {
+        QFile file(backup);
+        return file.open(QIODevice::ReadWrite)
+            && file.setFileTime(QDateTime::currentDateTime().addDays(-days), QFileDevice::FileModificationTime);
+    };
+    const QString count = QStringLiteral("SELECT COUNT(*) FROM images");
+    const QString add = QStringLiteral("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < %2)"
+                                       " INSERT INTO images (kind, source, post_id, tags, added_at)"
+                                       " SELECT 'candidate', '%1', i, hex(randomblob(200)), 'now' FROM n");
+
+    open();
+    check("nothing to keep, no backup", open() && !QFileInfo::exists(backup));
+    sql(path, add.arg(QStringLiteral("A")).arg(2000));
+    check("the first one at once", open() && sql(backup, count).toInt() == 2000);
+    sql(path, add.arg(QStringLiteral("B")).arg(10));
+    check("not at every start", open() && sql(backup, count).toInt() == 2000);
+    check("a week later again", age(8) && open() && sql(backup, count).toInt() == 2010);
+    sql(path, add.arg(QStringLiteral("C")).arg(10));
+    sql(path, QStringLiteral("PRAGMA user_version = 6"));
+    check("and before the tables change, as they were", open() && sql(backup, count).toInt() == 2020
+              && sql(backup, QStringLiteral("PRAGMA user_version")).toInt() == 6);
+    sql(path, QStringLiteral("DELETE FROM images WHERE id > 5"));
+    sql(path, QStringLiteral("VACUUM"));
+    check("a database that lost nearly all does not write over the full copy", age(8) && open()
+              && sql(backup, count).toInt() == 5 && sql(backup + QStringLiteral("-fuller"), count).toInt() == 2020);
+    QFile::remove(path);
+    check("one begun anew leaves it alone", age(8) && open() && sql(backup, count).toInt() == 5);
+    // Lost once more: the fullest one stays aside.
+    sql(path, add.arg(QStringLiteral("D")).arg(1));
+    sql(backup, add.arg(QStringLiteral("D")).arg(300));
+    check("a second loss does not take the fullest copy", age(8) && open()
+              && sql(backup + QStringLiteral("-fuller"), count).toInt() == 2020);
+    // Back from the copy, as docs/development.md says.
+    QFile::remove(path);
+    QFile::remove(path + QStringLiteral("-wal"));
+    QFile::remove(path + QStringLiteral("-shm"));
+    QFile::copy(backup + QStringLiteral("-fuller"), path);
+    check("a copy put back opens, brought up to date", open() && sql(path, count).toInt() == 2020
+              && sql(path, QStringLiteral("SELECT COUNT(*) FROM dropped")).toInt() == 0);
+    // Two at once, and one of them killed yesterday.
+    age(8);
+    const QString killed = backup + QStringLiteral(".part-killed");
+    QFile::copy(backup, killed);
+    {
+        QFile file(killed);
+        check("one killed two days ago", file.open(QIODevice::ReadWrite)
+                  && file.setFileTime(QDateTime::currentDateTime().addDays(-2), QFileDevice::FileModificationTime));
+    }
+    std::vector<std::thread> starts;
+    std::atomic<int> opened = 0;
+    for (int i = 0; i < 6; ++i)
+        starts.emplace_back([&]() { opened += open() ? 1 : 0; });
+    for (std::thread &start : starts)
+        start.join();
+    check("six at once: one whole copy", opened == 6 && sql(backup, QStringLiteral("PRAGMA integrity_check")).toString() == QLatin1String("ok")
+              && sql(backup, count).toInt() == 2020, QString::number(opened));
+    check("no leftovers", QFileInfo(backup).dir().entryList({QStringLiteral("*.part-*")}).isEmpty());
+    // A damaged database must not replace the good copy.
+    {
+        QFile file(path);
+        check("damaged", file.open(QIODevice::ReadWrite) && file.seek(file.size() / 3)
+                  && file.write(QByteArray(int(file.size() / 3), '\xff')) > 0);
+    }
+    age(8);
+    open();
+    check("a damaged database leaves the good copy", sql(backup, count).toInt() == 2020
+              && sql(backup, QStringLiteral("PRAGMA integrity_check")).toString() == QLatin1String("ok"));
+#ifndef Q_OS_WIN
+    // Nowhere to write it: HOARD starts all the same.
+    QTemporaryDir other;
+    const QString full = other.filePath(QStringLiteral("hoard.sqlite3"));
+    boardDatabase(other, 5);
+    QFile::remove(PinStore::backupPath(full));
+    QDir().mkpath(PinStore::backupPath(full) + QStringLiteral("/in the way"));
+    PinStore blocked;
+    check("a backup that cannot be made does not stop the start", blocked.open(full) && blocked.pins().size() == 6);
+#endif
+
+    // Hidden: all there, the latest first, and back with a click or a key.
+    QTemporaryDir dir;
+    const QString board = boardDatabase(dir, 120);
+    sql(board, QStringLiteral("UPDATE images SET tags = CASE WHEN id % 2 THEN 'Half' ELSE 'rest' END WHERE kind = 'candidate'"));
+    sql(board, QStringLiteral("INSERT INTO feedback SELECT id, -1, '2026-12-0' || (id % 9 + 1) FROM images WHERE kind = 'candidate' AND id BETWEEN 10 AND 18"));
+    sql(board, QStringLiteral("UPDATE images SET thumb_path = '/nowhere.jpg' WHERE id = 12"));
+    MainWindow window(board);
+    window.pythonHook = [](const QList<QStringList> &) {};
+    window.resize(1000, 800);
+    window.show();
+    QCoreApplication::processEvents();
+    QAction *hidden = nullptr;
+    for (QAction *action : window.findChildren<QAction *>())
+        hidden = action->objectName() == QLatin1String("hiddenAction") ? action : hidden;
+    check("in the menu", hidden);
+    if (!hidden)
+        return;
+    hidden->trigger();
+    const auto idOf = [&window](int index) { return window.store().pins().at(index).id; };
+    check("all nine, the latest first, without its file too", window.allItems().size() == 9 && idOf(window.allItems().first()) == 17,
+          QStringLiteral("%1, first %2").arg(window.allItems().size()).arg(idOf(window.allItems().first())));
+    const int back = window.allItems().first();
+    emit window.board()->pinAction(back, MasonryView::CardAction::Hide);
+    check("✕ brings one back", window.store().pins().at(back).verdict == 0 && window.allItems().size() == 8
+              && sql(board, QStringLiteral("SELECT COUNT(*) FROM feedback")).toInt() == 8);
+    emit window.board()->pinAction(window.allItems().first(), MasonryView::CardAction::Like);
+    check("♥ too", window.allItems().size() == 7);
+    window.reload();
+    window.refresh();
+    check("a reload keeps the view", window.mode() == MainWindow::Mode::Hidden && window.allItems().size() == 7);
+
+    // Never show and back again, on the second page.
+    auto *undo = window.findChild<QToolButton *>(QStringLiteral("undoButton"));
+    window.showFeed();
+    window.showPage(1);
+    window.board()->verticalScrollBar()->setValue(300);
+    const QVector<int> before = window.allItems();
+    const int page = window.page();
+    window.neverShow(QStringLiteral("Half"));
+    check("half the board gone", window.allItems().size() < before.size() && undo->isVisibleTo(&window));
+    undo->click();
+    check("and back with one click, the same order", window.allItems() == before && Library::ownBlacklist().isEmpty(),
+          QStringLiteral("%1 of %2").arg(window.allItems().size()).arg(before.size()));
+    check("on the same page and place", window.page() == page && window.board()->verticalScrollBar()->value() == 300,
+          QStringLiteral("page %1, %2").arg(window.page()).arg(window.board()->verticalScrollBar()->value()));
+    // The last thing done is the one undone.
+    window.neverShow(QStringLiteral("rest"));
+    const int hide = window.board()->items().first();
+    const qint64 id = idOf(hide);
+    emit window.board()->pinAction(hide, MasonryView::CardAction::Hide);
+    undo->click();
+    check("a hide after it: the hide is undone, the tag stays", window.store().pins().at(window.store().indexOfId(id)).verdict == 0
+              && Library::ownBlacklist() == QStringList{QStringLiteral("rest")});
+    // A tag blocked before is not unblocked by undoing nothing.
+    window.neverShow(QStringLiteral("rest"));
+    undo->click();
+    check("a tag blocked already stays", Library::ownBlacklist() == QStringList{QStringLiteral("rest")});
+    QFile::remove(Library::settingsPath());
+}
+
 // Keys, the mouse, views and Python's deletions in any order: the board must
 // never act on, or point at, a picture that is not there.
 void testAnyOrder()
@@ -2147,7 +2313,10 @@ void testAnyOrder()
             } else if (what < 91) {
                 window.goBack();
             } else if (what < 93) {
-                window.showLiked();
+                if (random() % 2)
+                    window.showHidden();
+                else
+                    window.showLiked();
             } else if (what < 95) {
                 window.showLibrary();
             } else if (what < 98) {
@@ -2155,7 +2324,7 @@ void testAnyOrder()
             } else if (what < 99 && step % 3 == 0) {
                 window.neverShow(QStringLiteral("tag%1").arg(random() % 9));
                 if (random() % 2)
-                    Library::setOwnBlacklist({});
+                    window.findChild<QToolButton *>(QStringLiteral("undoButton"))->click();
             } else if (what < 99) {
                 window.showTag(QStringLiteral("tag%1").arg(random() % 9));
             } else {
@@ -2333,6 +2502,7 @@ int main(int argc, char **argv)
     testSmallAdditions();
     testTryingToBreakIt();
     testBreakingItAgain();
+    testSafetyNets();
     testAnyOrder();
     testQueue();
     testStaleViews();

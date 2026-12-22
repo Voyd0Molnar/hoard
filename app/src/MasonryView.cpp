@@ -147,7 +147,7 @@ QString MasonryView::actionText(CardAction action, const Pin &pin)
     case CardAction::Like:
         return pin.verdict > 0 ? tr("Unlike (L)") : tr("Like (L)");
     case CardAction::Hide:
-        return tr("Hide (X)");
+        return pin.verdict < 0 ? tr("Show again (X)") : tr("Hide (X)");
     case CardAction::Save:
         return tr("Save to the library (S)");
     case CardAction::Copy:

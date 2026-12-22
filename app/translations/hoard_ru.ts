@@ -749,6 +749,22 @@ HOARD берёт изображения из библиотеки B.LAIR_QT и �
             <source>This suggestion is no longer in the pool.</source>
             <translation>Этого предложения больше нет в подборке.</translation>
         </message>
+        <message>
+            <source>Hidden pictures</source>
+            <translation>Скрытые картинки</translation>
+        </message>
+        <message>
+            <source>Hidden</source>
+            <translation>Скрытые</translation>
+        </message>
+        <message>
+            <source>Nothing is hidden.</source>
+            <translation>Ничего не скрыто.</translation>
+        </message>
+        <message>
+            <source>What you have hidden, the latest first; ✕ brings a picture back</source>
+            <translation>Что вы скрыли, сначала последнее; ✕ возвращает картинку</translation>
+        </message>
     </context>
     <context>
         <name>MasonryView</name>
@@ -783,6 +799,10 @@ HOARD берёт изображения из библиотеки B.LAIR_QT и �
         <message>
             <source>yours</source>
             <translation>ваше</translation>
+        </message>
+        <message>
+            <source>Show again (X)</source>
+            <translation>Показать снова (X)</translation>
         </message>
     </context>
     <context>

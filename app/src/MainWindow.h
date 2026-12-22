@@ -49,7 +49,7 @@ public:
     ~MainWindow() override;
 
     // What the board shows; for the tests.
-    enum class Mode { Feed, Library, Liked, Similar, Search, Tag };
+    enum class Mode { Feed, Library, Liked, Similar, Search, Tag, Hidden };
     Mode mode() const { return m_view.mode; }
     int page() const { return m_view.page; }
     int pageCount() const;
@@ -123,6 +123,8 @@ public slots:
     void showFeed();
     void showLibrary();
     void showLiked();
+    // What was hidden, to bring it back.
+    void showHidden();
     void showSimilar(int pinIndex);
     // The pictures that fit a description (in English) best. The first
     // time, CLIP's text half reads it; the vector is kept for the session.
@@ -309,4 +311,6 @@ private:
     // Pictures being saved, so that pressing S twice saves once.
     QSet<qint64> m_saving;
     int m_undoVerdict = 0;
+    // Or a tag "Never show" put in the blacklist.
+    QString m_undoTag;
 };

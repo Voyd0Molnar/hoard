@@ -17,6 +17,9 @@ either (**Open**), puts one of the picture's tags in the blacklist
 HOARD opens where it was closed, on the view it showed (For you,
 Library or Liked).
 
+**Hidden pictures** (☰) shows what you have hidden, the latest first: **✕**
+(or `X`) brings a picture back.
+
 The row on top switches between **For you**, **Library** and **Liked**; a
 tag, a description or "more like this" shows there as the view of the
 moment. HOARD learns from what you like and hide by itself, in the
@@ -45,8 +48,8 @@ the background when few are left: browsing without end.
 
 The suggestions' pictures are kept in the cache. If it is emptied, they
 stay off the board and HOARD fetches them again from the chosen sites at
-the next start - not those of hidden suggestions or copies, and not again
-those the site no longer has.
+the next start - not those of copies, and not again those the site no
+longer has.
 
 The **ML log** (☰) shows what Python says; the status bar counts its new
 messages ("Python: 3 new messages"), and a click there opens it.
@@ -87,7 +90,7 @@ the sites** searches for it.
 each site's own, shown as they are and changed in B.LAIR_QT - plus HOARD's
 own tags. Both keep pictures out when HOARD looks for them and off the
 board, on every site. **Never show** in a picture's menu adds one of its
-tags to HOARD's own in one click.
+tags to HOARD's own in one click, and **Undo** takes it out again.
 
 Suggestions nobody chose do not pile up: one that was in sight in three
 draws and passed over goes, with its copies from other sites, and past

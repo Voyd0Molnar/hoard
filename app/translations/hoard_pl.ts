@@ -749,6 +749,22 @@ HOARD bierze obrazy z biblioteki B.LAIR_QT i z folderów wybranych w ☰ → Bib
             <source>This suggestion is no longer in the pool.</source>
             <translation>Tej propozycji nie ma już w puli.</translation>
         </message>
+        <message>
+            <source>Hidden pictures</source>
+            <translation>Ukryte obrazki</translation>
+        </message>
+        <message>
+            <source>Hidden</source>
+            <translation>Ukryte</translation>
+        </message>
+        <message>
+            <source>Nothing is hidden.</source>
+            <translation>Nic nie jest ukryte.</translation>
+        </message>
+        <message>
+            <source>What you have hidden, the latest first; ✕ brings a picture back</source>
+            <translation>Co zostało ukryte, od najnowszych; ✕ przywraca obrazek</translation>
+        </message>
     </context>
     <context>
         <name>MasonryView</name>
@@ -783,6 +799,10 @@ HOARD bierze obrazy z biblioteki B.LAIR_QT i z folderów wybranych w ☰ → Bib
         <message>
             <source>yours</source>
             <translation>masz</translation>
+        </message>
+        <message>
+            <source>Show again (X)</source>
+            <translation>Pokaż znowu (X)</translation>
         </message>
     </context>
     <context>

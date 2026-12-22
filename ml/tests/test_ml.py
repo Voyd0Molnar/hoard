@@ -914,6 +914,36 @@ class Booru(TempEnv):
         self.assertTrue(any("page=2" in u for u in requested))
 
 
+class MostlyEmpty(unittest.TestCase):
+    """Skipping the zeros is faster and must change nothing."""
+
+    def test_the_taste_is_the_same(self):
+        rng = np.random.default_rng(4)
+        x = rng.random((300, 200)) * (rng.random((300, 200)) < 0.03)
+        x[7] = 0      # a picture with none of the tags
+        x[:, 11] = 0  # a tag on no picture
+        y = (x[:, 0] + x[:, 1] + 0.1 * rng.random(300) > 0.08).astype(float)
+        weight = rng.random(300) + 0.1
+        quick = taste.train_logistic(x, y, weight)
+        with mock.patch.object(taste, "MOSTLY_EMPTY", -1):
+            plain = taste.train_logistic(x, y, weight)
+        self.assertGreater(np.abs(plain.weights).max(), 0.1)
+        np.testing.assert_allclose(quick.weights, plain.weights, atol=1e-5)
+        np.testing.assert_allclose(quick.score(x), plain.score(x), atol=1e-6)
+
+    def test_the_tags_are_the_same(self):
+        rng = np.random.default_rng(4)
+        size = tagnet.WHOLE + 50
+        half = np.triu(rng.random((size, size)) * (rng.random((size, size)) < 0.01), 1).astype(np.float32)
+        half[5] = half[:, 5] = 0  # a tag that goes with none
+        matrix = half + half.T
+        quick = tagnet.top_eigen(matrix, 8, rounds=2)
+        with mock.patch.object(tagnet, "MOSTLY_EMPTY", -1):
+            plain = tagnet.top_eigen(matrix, 8, rounds=2)
+        for a, b in zip(quick, plain):
+            np.testing.assert_allclose(a, b, atol=1e-8)
+
+
 class LostPreviews(TempEnv):
     def test_pictures_gone_from_the_cache_come_back(self):
         thumbs = paths.thumb_dir()
@@ -943,8 +973,8 @@ class LostPreviews(TempEnv):
         self.db.commit()
         with mock.patch.object(boorus, "get", fake_get):
             restored, failed = boorus.restore_previews(self.db, log=lambda _: None, only={"Example"})
-            self.assertEqual((restored, failed), (2, 2), "two back, one gone, one site down, one without an address")
-            self.assertNotIn("https://img.example/hidden.jpg", asked, "a hidden one is not asked for")
+            self.assertEqual((restored, failed), (3, 2), "two and the hidden one back, one gone, one site down, one without an address")
+            self.assertIn("https://img.example/hidden.jpg", asked, "a hidden one can be looked at too")
             self.assertNotIn("https://img.other/7.jpg", asked, "nor a site not chosen")
             with Image.open(thumbs / "example_1.jpg") as back:
                 self.assertEqual(back.size, (360, 180), "scaled as when it was first fetched")
