@@ -134,6 +134,30 @@ def build(documents: list[list[str]], dim: int = 64, min_count: int = 2,
 WHOLE = 1200
 
 
+# Filled less than this, a matrix is multiplied by what is in it alone.
+MOSTLY_EMPTY = 0.1
+
+
+def _times(matrix: np.ndarray):
+    """matrix @ q, as a function of q. Few pairs of tags are ever on one
+    picture (3% of 6000 x 6000), and numpy may have no fast BLAS under it
+    (Arch's plain one takes a second and more for each product)."""
+    if np.count_nonzero(matrix) > MOSTLY_EMPTY * matrix.size:
+        return lambda q: matrix @ q
+    rows, columns = np.nonzero(matrix)
+    values = matrix[rows, columns].astype(np.float64)
+    starts = np.searchsorted(rows, np.arange(len(matrix) + 1))
+
+    def times(q: np.ndarray) -> np.ndarray:
+        out = np.zeros((len(matrix), q.shape[1]))
+        for i, (a, b) in enumerate(zip(starts[:-1], starts[1:])):
+            if a < b:
+                out[i] = values[a:b] @ q[columns[a:b]]
+        return out
+
+    return times
+
+
 def top_eigen(matrix: np.ndarray, count: int, oversample: int = 64, rounds: int = 8,
               seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
     """The `count` largest eigenvalues of a symmetric matrix and their
@@ -141,7 +165,7 @@ def top_eigen(matrix: np.ndarray, count: int, oversample: int = 64, rounds: int 
     (thousands of tags: the whole decomposition grows with the cube, two
     minutes for 5000) by a randomised range finder with a few rounds of
     power iteration (Halko, Martinsson, Tropp), which costs a few products
-    with the matrix: 11 s for 5363 tags instead of 117, its related tags
+    with the matrix: seconds for 5363 tags instead of 117, its related tags
     the exact ones' about seven times in ten (the rest near-ties)."""
     size = matrix.shape[0]
     if size <= WHOLE:
@@ -149,10 +173,11 @@ def top_eigen(matrix: np.ndarray, count: int, oversample: int = 64, rounds: int 
         order = np.argsort(values)[::-1][:count]
         return values[order], vectors[:, order]
     rng = np.random.default_rng(seed)
-    basis, _ = np.linalg.qr(matrix @ rng.standard_normal((size, count + oversample)))
+    times = _times(matrix)
+    basis, _ = np.linalg.qr(times(rng.standard_normal((size, count + oversample))))
     for _ in range(rounds):
-        basis, _ = np.linalg.qr(matrix @ basis)
-    small_values, small_vectors = np.linalg.eigh(basis.T @ matrix @ basis)
+        basis, _ = np.linalg.qr(times(basis))
+    small_values, small_vectors = np.linalg.eigh(basis.T @ times(basis))
     order = np.argsort(small_values)[::-1][:count]
     return small_values[order], basis @ small_vectors[:, order]
 

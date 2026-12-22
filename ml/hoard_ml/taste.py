@@ -30,6 +30,10 @@ class Taste:
         return 1.0 / (1.0 + np.exp(-(x @ self.weights + self.bias)))
 
 
+# Filled less than this, the pictures are multiplied by what is in them alone.
+MOSTLY_EMPTY = 0.1
+
+
 def train_logistic(x: np.ndarray, y: np.ndarray, sample_weight: np.ndarray | None = None,
                    l2: float = 1e-2, steps: int = 400, lr: float = 0.5) -> Taste:
     """Plain full-batch gradient descent on the weighted log-loss.
@@ -39,6 +43,8 @@ def train_logistic(x: np.ndarray, y: np.ndarray, sample_weight: np.ndarray | Non
     result is folded back, so the stored model applies to raw vectors:
         w . ((x - mean) / std) + b  ==  (w / std) . x + (b - (w / std) . mean)
     Positives and negatives are balanced, however many of each there are.
+    A picture has some thirty tags of two thousand: in tag space the same
+    steps are worked out from those alone, the centring put in at the end.
     """
     x = np.asarray(x, dtype=np.float64)
     y = np.asarray(y, dtype=np.float64)
@@ -54,14 +60,26 @@ def train_logistic(x: np.ndarray, y: np.ndarray, sample_weight: np.ndarray | Non
 
     mean = x.mean(axis=0)
     std = x.std(axis=0) + 1e-6
-    z = (x - mean) / std
+    if np.count_nonzero(x) > MOSTLY_EMPTY * x.size:
+        z = (x - mean) / std
+        forward, backward = lambda w: z @ w, lambda err: z.T @ err
+    else:
+        rows, columns = np.nonzero(x)
+        values = x[rows, columns] / std[columns]
+        centre = mean / std
 
-    w = np.zeros(z.shape[1])
+        def forward(w):
+            return np.bincount(rows, values * w[columns], len(x)) - centre @ w
+
+        def backward(err):
+            return np.bincount(columns, values * err[rows], x.shape[1]) - centre * err.sum()
+
+    w = np.zeros(x.shape[1])
     b = 0.0
     for _ in range(steps):
-        p = 1.0 / (1.0 + np.exp(-(z @ w + b)))
+        p = 1.0 / (1.0 + np.exp(-(forward(w) + b)))
         err = (p - y) * sw
-        w -= lr * (z.T @ err + l2 * w)
+        w -= lr * (backward(err) + l2 * w)
         b -= lr * err.sum()
 
     w_raw = w / std
