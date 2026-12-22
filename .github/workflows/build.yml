@@ -293,7 +293,7 @@ jobs:
           Write-Output "The Python half runs from the package."
 
           # 3. Start it. With no library yet, it asks for a folder and waits
-          #    there, so after a while it must still run and show a window.
+          #    there, so it must show a window and still run after that.
           if (-not $env:QT_ROOT_DIR -or -not (Test-Path $env:QT_ROOT_DIR)) { throw "QT_ROOT_DIR is not the Qt installation" }
           $qtLeaf = Split-Path $env:QT_ROOT_DIR -Leaf
           $qtHidden = "$env:QT_ROOT_DIR.hidden"
@@ -309,14 +309,20 @@ jobs:
               -RedirectStandardError $log -PassThru
             # Without a handle taken now, ExitCode stays empty after exit.
             $null = $process.Handle
-            Start-Sleep -Seconds 20
-            $running = -not $process.HasExited
+            # Up to 90 seconds for its window: a slow runner once needed more
+            # than 20. Then a moment more, to see that it stays up.
             $windowTitle = ''
-            if ($running) {
+            $waited = [System.Diagnostics.Stopwatch]::StartNew()
+            while (-not $process.HasExited -and $waited.Elapsed.TotalSeconds -lt 90) {
               $process.Refresh()
               $windowTitle = $process.MainWindowTitle
-              Stop-Process -Id $process.Id -Force
+              if ($windowTitle -like '*HOARD*' -or $windowTitle -like '*pictures*') { break }
+              Start-Sleep -Seconds 1
             }
+            $seconds = [int]$waited.Elapsed.TotalSeconds
+            Start-Sleep -Seconds 5
+            $running = -not $process.HasExited
+            if ($running) { Stop-Process -Id $process.Id -Force }
           } finally {
             Rename-Item -Path $qtHidden -NewName $qtLeaf
           }
@@ -330,7 +336,7 @@ jobs:
           }
           # A missing DLL leaves the process behind a system error box, which
           # belongs to Windows; only a window of its own shows it started.
-          Write-Output "Window: '$windowTitle'"
+          Write-Output "Window: '$windowTitle' after $seconds s"
           if ($windowTitle -notlike '*HOARD*' -and $windowTitle -notlike '*pictures*') {
             throw "hoard.exe runs but shows no window of its own"
           }
